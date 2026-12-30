@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Extract one "## [X.Y.Z]" (or "## X.Y.Z") section from CHANGELOG.md for goreleaser --release-notes.
+# Extract one "## [X.Y.Z] …" section from CHANGELOG.md for goreleaser --release-notes.
 # Usage: changelog-section.sh <version> [CHANGELOG.md] > notes.md
-# Exit 1 if the section is missing.
+# Prints the section body only (no version heading). Exit 1 if the section is missing.
 set -euo pipefail
 
 version="${1:?version required (e.g. 0.1.0)}"
@@ -16,14 +16,14 @@ fi
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
-# Match ## [0.1.0] … or ## 0.1.0 … through the next ## heading or EOF.
+# Literal exact version: "## [0.1.0]" optionally followed by space/em-dash text.
+# Next "##" heading ends the section. The heading itself is not printed.
 awk -v ver="$version" '
-  BEGIN { want = 0 }
+  BEGIN { want = 0; heading = "## [" ver "]" }
   /^##[ \t]/ {
     if (want) { exit }
-    if ($0 ~ ("\\[?" ver "\\]?([ \\t]|$)") || $0 ~ ("\\[" ver "\\]")) {
+    if ($0 == heading || index($0, heading " ") == 1 || index($0, heading "\t") == 1) {
       want = 1
-      print
       next
     }
   }
@@ -35,11 +35,10 @@ if [[ ! -s "$tmp" ]]; then
   exit 1
 fi
 
-# Drop a lone heading with no body.
-body="$(tail -n +2 "$tmp" | sed '/./,$!d')"
+body="$(sed '/./,$!d' "$tmp")"
 if [[ -z "${body//[[:space:]]/}" ]]; then
   echo "changelog-section: section for $version is empty in $file" >&2
   exit 1
 fi
 
-cat "$tmp"
+printf '%s\n' "$body"

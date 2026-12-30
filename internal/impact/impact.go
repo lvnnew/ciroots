@@ -193,12 +193,14 @@ func ExampleJob() string {
 #   CIROOTS_SCAN_TOKEN     optional read_api token for the scan job
 #   CIROOTS_DOWNLOAD_BASE  optional; default GitHub releases URL (override to serve a local build)
 # The scan token must be able to read every consumer project.
-# Jobs omit stage so they work with custom stages lists (or use stage: .pre).
+# Jobs use stage: test. GitLab skips pipelines whose only jobs are in .pre/.post,
+# so a snapshot-only schedule or an impact-only MR would never be created.
+# If this project defines a custom stages list, change stage: test to one of those stages.
 
 .ciroots:
   image:
     name: alpine:3.21
-  stage: .pre
+  stage: test
   variables:
     CIROOTS_VERSION: "` + exampleVersion + `"
     CIROOTS_URL: $CI_SERVER_URL

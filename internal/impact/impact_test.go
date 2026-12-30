@@ -65,7 +65,8 @@ func TestExampleJob(t *testing.T) {
 		"checksum mismatch",
 		"download failed",
 		"mkdir -p /usr/local/bin",
-		"stage: .pre",
+		"stage: test",
+		"If this project defines a custom stages list",
 		"expire_in: 30 days",
 		"snapshot artifact missing/expired",
 		"raw/snapshot.json?job=ciroots-snapshot",
@@ -77,7 +78,7 @@ func TestExampleJob(t *testing.T) {
 			t.Errorf("example job lacks %q", want)
 		}
 	}
-	for _, banned := range []string{"go install", "@latest", "CIROOTS_TOKEN: $CIROOTS_TOKEN", "glab", "--lint", "linux_amd64.tar.gz\" | tar"} {
+	for _, banned := range []string{"go install", "@latest", "CIROOTS_TOKEN: $CIROOTS_TOKEN", "glab", "--lint", "linux_amd64.tar.gz\" | tar", "stage: .pre", "stage: .post"} {
 		if strings.Contains(job, banned) {
 			t.Errorf("example job must not contain %q", banned)
 		}
