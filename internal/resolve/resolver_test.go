@@ -40,9 +40,7 @@ func (m *memFetcher) ListGlob(_ context.Context, project, ref, pattern string) (
 			continue
 		}
 		p := strings.TrimPrefix(k, prefix)
-		for _, g := range GlobMatch(pattern, []string{p}) {
-			paths = append(paths, g)
-		}
+		paths = append(paths, GlobMatch(pattern, []string{p})...)
 	}
 	return paths, nil
 }

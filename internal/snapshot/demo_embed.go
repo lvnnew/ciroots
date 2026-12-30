@@ -22,10 +22,13 @@ func LoadDemo() (*Snapshot, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer gr.Close()
 		data, err = io.ReadAll(gr)
+		closeErr := gr.Close()
 		if err != nil {
 			return nil, err
+		}
+		if closeErr != nil {
+			return nil, closeErr
 		}
 	}
 	var s Snapshot

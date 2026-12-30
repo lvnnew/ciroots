@@ -393,8 +393,11 @@ func (c *Client) LintCI(ctx context.Context, project, content, ref string) (vali
 	if err != nil {
 		return false, nil, err
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	_ = resp.Body.Close()
+	if readErr != nil {
+		return false, nil, readErr
+	}
 	if resp.StatusCode >= 400 {
 		return false, nil, &APIError{Status: resp.StatusCode, Body: string(body), Path: "/ci/lint"}
 	}

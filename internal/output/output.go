@@ -58,8 +58,6 @@ var (
 	headerStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("39"))
 	mutedStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
 	accentStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("51"))
-	warnStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("208"))
-	okStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("78"))
 )
 
 func ParseFormat(s string) (Format, error) {

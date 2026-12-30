@@ -57,7 +57,7 @@ func buildDemo() *snapshot.Snapshot {
 		"data-lake", "feature-flags", "ab-platform",
 	}
 	for i, name := range services {
-		group := "northwind/apps"
+		var group string
 		switch {
 		case i < 4:
 			group = "northwind/payments"

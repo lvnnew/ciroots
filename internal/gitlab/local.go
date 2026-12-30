@@ -46,9 +46,6 @@ func DiscoverWalk(root string) (*LocalStore, []snapshot.Project, error) {
 			name := filepath.Base(projDir)
 			store.Roots[rel] = projDir
 			ciPath := resolve.DefaultCIPath
-			if _, err := os.Stat(filepath.Join(projDir, ciPath)); err != nil {
-				// still register project
-			}
 			projects = append(projects, snapshot.Project{
 				Path:          rel,
 				Name:          name,

@@ -210,7 +210,7 @@ func (e *Engine) handleInclude(ctx context.Context, curProject, curPath, curRef,
 func (e *Engine) includeLocal(ctx context.Context, project, curPath, ref, fromKey string, inc Include, depth int, consumerJob, edgeKind string) error {
 	local := inc.Local
 	expanded, unresolved := ExpandKnown(local, e.Opts.KnownVars)
-	targets := []string{}
+	var targets []string
 	if strings.ContainsAny(expanded, "*?[") && !containsUnresolved(expanded) {
 		files, err := e.Fetcher.ListGlob(ctx, project, ref, expanded)
 		if err != nil {
