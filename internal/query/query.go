@@ -191,17 +191,11 @@ func WhatUses(snap *snapshot.Snapshot, project string) (*ProjectUse, error) {
 	project = strings.TrimSpace(project)
 	idx := snap.Index()
 	if _, ok := idx.ByPath[project]; !ok {
-		// allow partial
-		found := false
 		for p := range idx.ByPath {
 			if strings.HasSuffix(p, "/"+project) || p == project {
 				project = p
-				found = true
 				break
 			}
-		}
-		if !found {
-			// still search edges
 		}
 	}
 	seen := map[string]struct{}{}

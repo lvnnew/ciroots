@@ -32,9 +32,13 @@ func newReportCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				defer f.Close()
-				if err := report.WriteHTML(f, data); err != nil {
-					return err
+				writeErr := report.WriteHTML(f, data)
+				closeErr := f.Close()
+				if writeErr != nil {
+					return writeErr
+				}
+				if closeErr != nil {
+					return closeErr
 				}
 				output.Summary(outOpts(), fmt.Sprintf("wrote %s", outPath))
 				return nil

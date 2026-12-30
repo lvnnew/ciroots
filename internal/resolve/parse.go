@@ -55,9 +55,8 @@ type Include struct {
 }
 
 var (
-	varPattern    = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
-	referenceTag  = regexp.MustCompile(`!reference\s*\[([^\]]+)\]`)
-	anchorPattern = regexp.MustCompile(`&\w+`)
+	varPattern   = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
+	referenceTag = regexp.MustCompile(`!reference\s*\[([^\]]+)\]`)
 )
 
 // ParseCIYAML parses CI YAML, tolerating !reference and anchors.
