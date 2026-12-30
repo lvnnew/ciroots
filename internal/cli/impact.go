@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -14,20 +15,23 @@ import (
 
 func newImpactCmd() *cobra.Command {
 	var (
-		project string
-		base    string
-		head    string
-		files   []string
-		lint    bool
-		example bool
-		baseURL string
-		token   string
+		project   string
+		mrProject string
+		base      string
+		head      string
+		files     []string
+		commentMR int
+		example   bool
+		baseURL   string
+		token     string
 	)
 	cmd := &cobra.Command{
 		Use:   "impact",
 		Short: "Show which consumers are affected by template changes",
 		Example: `  ciroots impact --project acme/ci-templates --base v1.2.0 --head HEAD -s snapshot.json
   ciroots impact --project acme/ci-templates --files templates/go.yml -s snapshot.json
+  ciroots impact --project acme/ci-templates --base main --head HEAD -s snapshot.json --comment-mr 42
+  ciroots impact --project acme/ci-templates --comment-mr 42 --mr-project 42 -s snapshot.json
   ciroots impact --example-job`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if example {
@@ -37,6 +41,10 @@ func newImpactCmd() *cobra.Command {
 			if project == "" {
 				return fmt.Errorf("--project is required")
 			}
+			comment := cmd.Flags().Changed("comment-mr")
+			if comment && commentMR <= 0 {
+				return fmt.Errorf("--comment-mr needs a positive merge request IID")
+			}
 			snap, err := loadSnapshot()
 			if err != nil {
 				return err
@@ -44,15 +52,21 @@ func newImpactCmd() *cobra.Command {
 			if token == "" {
 				token = os.Getenv("CIROOTS_TOKEN")
 			}
+			if comment && token == "" {
+				return fmt.Errorf("--comment-mr needs --token or CIROOTS_TOKEN with api scope")
+			}
 			if baseURL == "" {
 				baseURL = os.Getenv("CIROOTS_URL")
+			}
+			if baseURL == "" {
+				baseURL = strings.TrimSuffix(os.Getenv("CI_API_V4_URL"), "/api/v4")
 			}
 			if baseURL == "" {
 				baseURL = "https://gitlab.com"
 			}
 			var client *gitlab.Client
-			// Compare works anonymously for public projects; lint still needs a token when required by the instance.
-			if lint || (len(files) == 0 && base != "" && head != "") {
+			// Compare works anonymously for public projects.
+			if comment || (len(files) == 0 && base != "" && head != "") {
 				client = gitlab.New(baseURL, token)
 			}
 			ctx := cmd.Context()
@@ -64,47 +78,68 @@ func newImpactCmd() *cobra.Command {
 				Base:         base,
 				Head:         head,
 				ChangedFiles: files,
-				Lint:         lint,
 				Client:       client,
 			})
 			if err != nil {
 				return err
 			}
-			o := outOpts()
-			switch effectiveFormat(o.Format, output.FormatMarkdown) {
-			case output.FormatJSON:
-				return output.WriteJSON(os.Stdout, res)
-			case output.FormatCSV:
-				rows := make([][]string, 0, len(res.Affected))
-				for _, a := range res.Affected {
-					rows = append(rows, []string{a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pinLabel(a.Pinned, a.Moving, a.RefKind, "")})
-				}
-				return output.WriteCSV(os.Stdout, []string{"consumer", "file", "template", "ref", "pin"}, rows)
-			case output.FormatTable, output.FormatCompact:
-				output.Section(o, fmt.Sprintf("impact %s  affected=%d moving=%d pinned=%d local=%d",
-					project, len(res.Affected), res.Moving, res.Pinned, res.Local))
-				if snap.Meta.Partial {
-					_, _ = fmt.Fprintf(os.Stderr, "warning: partial snapshot (%s) — impact may be incomplete\n", snap.Meta.PartialReason)
-				}
-				rows := make([][]string, 0, len(res.Affected))
-				for _, a := range res.Affected {
-					rows = append(rows, []string{a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pinLabel(a.Pinned, a.Moving, a.RefKind, "")})
-				}
-				output.PrintTable(o, []string{"CONSUMER", "FILE", "TEMPLATE", "REF", "PIN"}, rows)
-				return nil
-			default:
-				_, _ = fmt.Fprint(os.Stdout, impact.Markdown(res))
+			if err := printImpact(res); err != nil {
+				return err
+			}
+			if !comment {
 				return nil
 			}
+			noteProject := project
+			if mrProject != "" {
+				noteProject = mrProject
+			}
+			updated, err := client.UpsertMRNote(ctx, noteProject, commentMR, impact.NoteMarker, impact.NoteBody(res))
+			if err != nil {
+				return fmt.Errorf("comment on MR !%d (token needs api scope): %w", commentMR, err)
+			}
+			verb := "created"
+			if updated {
+				verb = "updated"
+			}
+			_, _ = fmt.Fprintf(os.Stderr, "%s impact note on MR !%d\n", verb, commentMR)
+			return nil
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "templates project path_with_namespace")
+	cmd.Flags().StringVar(&mrProject, "mr-project", "", "project path or ID that owns the MR for --comment-mr (default: --project)")
 	cmd.Flags().StringVar(&base, "base", "", "base ref (tag/sha/branch)")
 	cmd.Flags().StringVar(&head, "head", "", "head ref")
 	cmd.Flags().StringSliceVar(&files, "files", nil, "explicit changed file paths (skip compare API)")
-	cmd.Flags().BoolVar(&lint, "lint", false, "validate affected consumers via GitLab CI lint API")
-	cmd.Flags().BoolVar(&example, "example-job", false, "print an example .gitlab-ci.yml job")
+	cmd.Flags().IntVar(&commentMR, "comment-mr", 0, "create or update the impact note on this MR IID (token with api scope)")
+	cmd.Flags().BoolVar(&example, "example-job", false, "print an example .gitlab-ci.yml (snapshot + MR impact jobs)")
 	cmd.Flags().StringVar(&baseURL, "url", "", "GitLab base URL")
 	cmd.Flags().StringVar(&token, "token", "", "GitLab token")
 	return cmd
+}
+
+func printImpact(res *impact.Result) error {
+	o := outOpts()
+	format := effectiveFormat(o.Format, output.FormatMarkdown)
+	switch format {
+	case output.FormatJSON:
+		return output.WriteJSON(os.Stdout, res)
+	case output.FormatCSV, output.FormatTable, output.FormatCompact:
+		rows := make([][]string, 0, len(res.Affected))
+		for _, a := range res.Affected {
+			rows = append(rows, []string{a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pinLabel(a.Pinned, a.Moving, a.RefKind, "")})
+		}
+		if format == output.FormatCSV {
+			return output.WriteCSV(os.Stdout, []string{"consumer", "file", "template", "ref", "pin"}, rows)
+		}
+		output.Section(o, fmt.Sprintf("impact %s  affected=%d moving=%d pinned=%d local=%d",
+			res.Project, len(res.Affected), res.Moving, res.Pinned, res.Local))
+		if res.Partial {
+			_, _ = fmt.Fprintf(os.Stderr, "warning: partial snapshot (%s) — impact may be incomplete\n", res.PartialReason)
+		}
+		output.PrintTable(o, []string{"CONSUMER", "FILE", "TEMPLATE", "REF", "PIN"}, rows)
+		return nil
+	default:
+		_, _ = fmt.Fprint(os.Stdout, impact.Markdown(res))
+		return nil
+	}
 }

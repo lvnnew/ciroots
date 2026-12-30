@@ -10,7 +10,7 @@ LDFLAGS := -s -w \
 .PHONY: build test vet fmt demo report gen-demo clean
 
 build:
-	go build -ldflags "$(LDFLAGS)" -o bin/ciroots ./cmd/ciroots
+	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/ciroots ./cmd/ciroots
 
 test:
 	go test ./...

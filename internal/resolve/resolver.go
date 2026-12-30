@@ -76,13 +76,18 @@ func (e *Engine) ResolveProject(ctx context.Context, proj snapshot.Project) erro
 	if ref == "" {
 		ref = "HEAD"
 	}
+	e.mu.Lock()
 	e.Opts.DefaultBranches[proj.Path] = ref
+	e.mu.Unlock()
 
 	cfg := ParseCIConfigPath(proj.CIConfigPath)
 	if cfg.IsCrossProject {
 		otherRef := cfg.OtherRef
 		if otherRef == "" {
-			if db, ok := e.Opts.DefaultBranches[cfg.OtherProject]; ok && db != "" {
+			e.mu.Lock()
+			db := e.Opts.DefaultBranches[cfg.OtherProject]
+			e.mu.Unlock()
+			if db != "" {
 				otherRef = db
 			} else {
 				otherRef = "HEAD"
@@ -367,7 +372,10 @@ func (e *Engine) includeProject(ctx context.Context, curProject, curPath, curRef
 	if ref == "" {
 		moving = true
 		refKind = "branch"
-		if db, ok := e.Opts.DefaultBranches[proj]; ok && db != "" {
+		e.mu.Lock()
+		db := e.Opts.DefaultBranches[proj]
+		e.mu.Unlock()
+		if db != "" {
 			ref = db
 		} else {
 			ref = "HEAD"
@@ -454,7 +462,20 @@ func (e *Engine) includeTemplate(ctx context.Context, curProject, curPath, curRe
 		return nil
 	}
 	e.addEdge(edge)
-	return e.resolveFile(ctx, project, filePath, ref, depth+1, fromKey)
+	if err := e.resolveFile(ctx, project, filePath, ref, depth+1, fromKey); err != nil {
+		return err
+	}
+	// Self-managed instances usually lack gitlab-org/gitlab; built-in templates still
+	// resolve inside GitLab. Demote a failed fetch to External so audit does not HIGH.
+	e.mu.Lock()
+	if f := e.files[toKey]; f != nil && (f.Broken || f.Forbidden) {
+		f.Broken = false
+		f.Forbidden = false
+		f.External = true
+		f.Error = "GitLab built-in template (not fetched from this instance)"
+	}
+	e.mu.Unlock()
+	return nil
 }
 
 func (e *Engine) recordComponent(fromKey, curProject, curPath, curRef string, inc Include, depth int, consumerJob, edgeKind string) error {

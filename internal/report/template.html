@@ -490,21 +490,11 @@ const DATA = __CIROOTS_DATA__;
       view.ty = (H - bh*fit)/2 - minY*fit;
     }
 
-    const focusSet = new Set();
-    if (graphFocus) {
-      focusSet.add(graphFocus);
-      for (const l of links) {
-        if (l.source.id === graphFocus) focusSet.add(l.target.id);
-        if (l.target.id === graphFocus) focusSet.add(l.source.id);
-      }
-    }
-
     const gTransform = `translate(${view.tx},${view.ty}) scale(${view.scale})`;
     let html = `<g id="viewport" transform="${gTransform}">`;
     links.forEach((l, i) => {
       let cls = "link";
       if (l.broken) cls += " broken"; else if (l.pinned) cls += " pinned"; else if (l.moving) cls += " moving";
-      if (graphFocus && !focusSet.has(l.source.id) && !focusSet.has(l.target.id)) cls += " dim";
       const mx = (l.source.x + l.target.x) / 2;
       const my = (l.source.y + l.target.y) / 2;
       const bend = ((i % 5) - 2) * 8;
@@ -513,13 +503,12 @@ const DATA = __CIROOTS_DATA__;
     for (const n of nodes) {
       const fill = n.kind==="template"?"var(--accent)":n.kind==="external"?"var(--warn)":"var(--accent-2)";
       const label = n.short || n.label;
-      const dim = graphFocus && !focusSet.has(n.id) ? " dim" : "";
       const left = n.kind === "project";
       const tw = Math.min(12 * label.length * 0.55, 140);
       const tx = left ? n.x - 10 - tw : n.x + 10;
       const textAnchor = left ? "end" : "start";
       const textX = left ? n.x - 12 : n.x + 12;
-      html += `<g class="node${dim}" data-id="${esc(n.id)}" data-label="${esc(n.label)}">` +
+      html += `<g class="node" data-id="${esc(n.id)}" data-label="${esc(n.label)}">` +
         `<rect class="lblbg" x="${left ? textX - tw : textX - 2}" y="${n.y - 8}" width="${tw + 4}" height="16" rx="3"/>` +
         `<circle cx="${n.x}" cy="${n.y}" r="${n.kind==="project"?7:6}" fill="${fill}"/>` +
         `<text x="${textX}" y="${n.y+3}" text-anchor="${textAnchor}">${esc(label)}</text></g>`;
@@ -544,6 +533,8 @@ const DATA = __CIROOTS_DATA__;
         l.classList.toggle("dim", !!id && !hot);
       });
     };
+    // Initial focus and mouseleave share this rule: only edges touching the focused node stay lit.
+    setHot(graphFocus);
     svg.querySelectorAll(".node").forEach(g => {
       g.onmouseenter = () => {
         tip.style.display="block"; tip.textContent=g.getAttribute("data-label");
@@ -553,7 +544,7 @@ const DATA = __CIROOTS_DATA__;
         const r=wrap.getBoundingClientRect();
         tip.style.left=(ev.clientX-r.left+12)+"px"; tip.style.top=(ev.clientY-r.top+12)+"px";
       };
-      g.onmouseleave = () => { tip.style.display="none"; setHot(graphFocus || ""); };
+      g.onmouseleave = () => { tip.style.display="none"; setHot(graphFocus); };
       g.onclick = () => {
         graphFocus = g.getAttribute("data-id");
         document.getElementById("focusSelect").value = graphFocus;
@@ -568,7 +559,8 @@ const DATA = __CIROOTS_DATA__;
     const svg = document.getElementById("graphSvg");
     const wrap = document.getElementById("graphWrap");
     let dragging = false, lx=0, ly=0;
-    svg.addEventListener("pointerdown", e => { dragging=true; view.manual=true; lx=e.clientX; ly=e.clientY; svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); });
+    // Capturing the pointer on a node would retarget its click to the svg.
+    svg.addEventListener("pointerdown", e => { if (e.target.closest(".node")) return; dragging=true; view.manual=true; lx=e.clientX; ly=e.clientY; svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); });
     svg.addEventListener("pointerup", e => { dragging=false; svg.classList.remove("dragging"); try{svg.releasePointerCapture(e.pointerId)}catch(_){} });
     svg.addEventListener("pointermove", e => {
       if (!dragging) return;

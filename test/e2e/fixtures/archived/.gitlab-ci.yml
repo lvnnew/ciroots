@@ -1,0 +1,6 @@
+include:
+  - project: acme/platform/ci-templates
+    file: templates/go-test.yml
+    ref: main
+old:
+  extends: .go-test

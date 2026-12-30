@@ -1,0 +1,7 @@
+include:
+  - project: acme/platform/ci-templates
+    file: templates/docker-build.yml
+    ref: v1.0.0
+
+payments-build:
+  extends: .build-docker

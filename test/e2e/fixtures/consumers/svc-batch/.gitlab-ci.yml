@@ -1,0 +1,8 @@
+include:
+  - component: $CI_SERVER_FQDN/acme/platform/ci-templates/component@v1.0.0
+  - project: acme/platform/ci-templates
+    file: templates/rules-gated.yml
+    ref: main
+
+gate:
+  extends: .gated
