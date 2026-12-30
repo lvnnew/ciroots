@@ -1,0 +1,372 @@
+package resolve
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Known top-level CI keys that are not jobs.
+var reservedTop = map[string]struct{}{
+	"image": {}, "services": {}, "stages": {}, "types": {}, "before_script": {},
+	"after_script": {}, "variables": {}, "cache": {}, "include": {}, "pages": {},
+	"workflow": {}, "default": {}, "spec": {},
+}
+
+// ParsedCI is a sanitized view of a CI YAML document.
+type ParsedCI struct {
+	Stages    []string
+	Jobs      []ParsedJob
+	Includes  []Include
+	InputKeys []string
+	HasSpec   bool
+	RawHints  []string // unresolved variable names seen
+}
+
+type ParsedJob struct {
+	Name       string
+	Hidden     bool
+	Stage      string
+	Extends    []string
+	References []string
+	Trigger    *Trigger
+}
+
+type Trigger struct {
+	Include []Include
+	Project string
+	Branch  string
+}
+
+type Include struct {
+	Kind      string // local|project|template|component|remote|artifact
+	Local     string
+	Project   string
+	File      []string
+	Ref       string
+	Template  string
+	Component string
+	Remote    string
+	Inputs    map[string]string // values may contain $vars; we keep for expansion of known only
+	Rules     bool
+	Raw       string
+}
+
+var (
+	varPattern    = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
+	referenceTag  = regexp.MustCompile(`!reference\s*\[([^\]]+)\]`)
+	anchorPattern = regexp.MustCompile(`&\w+`)
+)
+
+// ParseCIYAML parses CI YAML, tolerating !reference and anchors.
+func ParseCIYAML(data []byte) (*ParsedCI, error) {
+	text := sanitizeForParse(string(data))
+	var root yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &root); err != nil {
+		// Best-effort: strip remaining tags
+		text2 := stripYAMLTags(text)
+		if err2 := yaml.Unmarshal([]byte(text2), &root); err2 != nil {
+			return nil, fmt.Errorf("parse CI YAML: %w", err)
+		}
+	}
+	doc := &root
+	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
+		doc = root.Content[0]
+	}
+	if doc.Kind != yaml.MappingNode {
+		return &ParsedCI{}, nil
+	}
+
+	out := &ParsedCI{}
+	for i := 0; i+1 < len(doc.Content); i += 2 {
+		k := doc.Content[i].Value
+		v := doc.Content[i+1]
+		switch k {
+		case "stages", "types":
+			out.Stages = stringSeq(v)
+		case "include":
+			out.Includes = append(out.Includes, parseIncludes(v)...)
+		case "spec":
+			out.HasSpec = true
+			out.InputKeys = append(out.InputKeys, parseSpecInputs(v)...)
+		case "variables":
+			// Intentionally ignore values — never store secrets.
+			continue
+		default:
+			if _, reserved := reservedTop[k]; reserved {
+				continue
+			}
+			if v.Kind != yaml.MappingNode && v.Kind != yaml.ScalarNode {
+				continue
+			}
+			job := parseJob(k, v)
+			out.Jobs = append(out.Jobs, job)
+		}
+	}
+	out.RawHints = collectVars(text)
+	return out, nil
+}
+
+func sanitizeForParse(s string) string {
+	// Convert !reference [a, b] into a plain string marker so yaml.v3 accepts it.
+	s = referenceTag.ReplaceAllStringFunc(s, func(m string) string {
+		inner := referenceTag.FindStringSubmatch(m)
+		if len(inner) < 2 {
+			return `"__ref__"`
+		}
+		parts := splitRefArgs(inner[1])
+		return fmt.Sprintf("%q", "__reference__:"+strings.Join(parts, "/"))
+	})
+	return s
+}
+
+func stripYAMLTags(s string) string {
+	re := regexp.MustCompile(`![A-Za-z_][\w-]*`)
+	return re.ReplaceAllString(s, "")
+}
+
+func splitRefArgs(s string) []string {
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		p = strings.Trim(p, `"'`)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func parseJob(name string, n *yaml.Node) ParsedJob {
+	j := ParsedJob{
+		Name:   name,
+		Hidden: strings.HasPrefix(name, "."),
+	}
+	if n.Kind != yaml.MappingNode {
+		return j
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k := n.Content[i].Value
+		v := n.Content[i+1]
+		switch k {
+		case "stage":
+			j.Stage = scalar(v)
+		case "extends":
+			j.Extends = stringOrSeq(v)
+		case "trigger":
+			j.Trigger = parseTrigger(v)
+		}
+		// Collect !reference markers embedded as scalars
+		collectRefs(v, &j.References)
+	}
+	return j
+}
+
+func collectRefs(n *yaml.Node, out *[]string) {
+	if n == nil {
+		return
+	}
+	if n.Kind == yaml.ScalarNode && strings.HasPrefix(n.Value, "__reference__:") {
+		*out = appendUnique(*out, strings.TrimPrefix(n.Value, "__reference__:"))
+	}
+	for _, c := range n.Content {
+		collectRefs(c, out)
+	}
+}
+
+func parseTrigger(n *yaml.Node) *Trigger {
+	t := &Trigger{}
+	if n.Kind == yaml.ScalarNode {
+		return t
+	}
+	if n.Kind != yaml.MappingNode {
+		return t
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k := n.Content[i].Value
+		v := n.Content[i+1]
+		switch k {
+		case "include":
+			t.Include = parseIncludes(v)
+		case "project":
+			t.Project = scalar(v)
+		case "branch":
+			t.Branch = scalar(v)
+		}
+	}
+	return t
+}
+
+func parseIncludes(n *yaml.Node) []Include {
+	var out []Include
+	switch n.Kind {
+	case yaml.ScalarNode:
+		out = append(out, Include{Kind: "local", Local: n.Value, Raw: n.Value})
+	case yaml.SequenceNode:
+		for _, item := range n.Content {
+			out = append(out, parseIncludeItem(item)...)
+		}
+	case yaml.MappingNode:
+		out = append(out, parseIncludeItem(n)...)
+	}
+	return out
+}
+
+func parseIncludeItem(n *yaml.Node) []Include {
+	if n.Kind == yaml.ScalarNode {
+		return []Include{{Kind: "local", Local: n.Value, Raw: n.Value}}
+	}
+	if n.Kind != yaml.MappingNode {
+		return nil
+	}
+	inc := Include{Inputs: map[string]string{}}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k := n.Content[i].Value
+		v := n.Content[i+1]
+		switch k {
+		case "local":
+			inc.Kind = "local"
+			inc.Local = scalar(v)
+		case "project":
+			inc.Kind = "project"
+			inc.Project = scalar(v)
+		case "file":
+			inc.File = stringOrSeq(v)
+		case "ref":
+			inc.Ref = scalar(v)
+		case "template":
+			inc.Kind = "template"
+			inc.Template = scalar(v)
+		case "component":
+			inc.Kind = "component"
+			inc.Component = scalar(v)
+		case "remote":
+			inc.Kind = "remote"
+			inc.Remote = scalar(v)
+		case "inputs":
+			if v.Kind == yaml.MappingNode {
+				for j := 0; j+1 < len(v.Content); j += 2 {
+					inc.Inputs[v.Content[j].Value] = scalar(v.Content[j+1])
+				}
+			}
+		case "rules":
+			inc.Rules = true
+		}
+	}
+	if inc.Kind == "" {
+		if inc.Local != "" {
+			inc.Kind = "local"
+		} else if inc.Template != "" {
+			inc.Kind = "template"
+		} else if inc.Component != "" {
+			inc.Kind = "component"
+		} else if inc.Remote != "" {
+			inc.Kind = "remote"
+		} else if inc.Project != "" {
+			inc.Kind = "project"
+		}
+	}
+	// project include with multiple files → one Include per file
+	if inc.Kind == "project" && len(inc.File) > 1 {
+		var many []Include
+		for _, f := range inc.File {
+			cp := inc
+			cp.File = []string{f}
+			many = append(many, cp)
+		}
+		return many
+	}
+	return []Include{inc}
+}
+
+func parseSpecInputs(n *yaml.Node) []string {
+	if n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value != "inputs" {
+			continue
+		}
+		inputs := n.Content[i+1]
+		if inputs.Kind != yaml.MappingNode {
+			return nil
+		}
+		var keys []string
+		for j := 0; j+1 < len(inputs.Content); j += 2 {
+			keys = append(keys, inputs.Content[j].Value)
+		}
+		return keys
+	}
+	return nil
+}
+
+func scalar(n *yaml.Node) string {
+	if n == nil {
+		return ""
+	}
+	return n.Value
+}
+
+func stringSeq(n *yaml.Node) []string {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == yaml.ScalarNode {
+		return []string{n.Value}
+	}
+	var out []string
+	for _, c := range n.Content {
+		if c.Kind == yaml.ScalarNode {
+			out = append(out, c.Value)
+		}
+	}
+	return out
+}
+
+func stringOrSeq(n *yaml.Node) []string {
+	return stringSeq(n)
+}
+
+func collectVars(text string) []string {
+	seen := map[string]struct{}{}
+	var out []string
+	for _, m := range varPattern.FindAllStringSubmatch(text, -1) {
+		name := m[1]
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		out = append(out, name)
+	}
+	return out
+}
+
+func appendUnique(ss []string, s string) []string {
+	for _, x := range ss {
+		if x == s {
+			return ss
+		}
+	}
+	return append(ss, s)
+}
+
+// ExpandKnown replaces $VAR / ${VAR} when present in known; returns unresolved names.
+func ExpandKnown(s string, known map[string]string) (expanded string, unresolved []string) {
+	unresolved = []string{}
+	expanded = varPattern.ReplaceAllStringFunc(s, func(m string) string {
+		sub := varPattern.FindStringSubmatch(m)
+		if len(sub) < 2 {
+			return m
+		}
+		name := sub[1]
+		if v, ok := known[name]; ok {
+			return v
+		}
+		unresolved = appendUnique(unresolved, name)
+		return m
+	})
+	return expanded, unresolved
+}
