@@ -60,7 +60,14 @@ func TestExampleJob(t *testing.T) {
 	}
 	for _, want := range []string{
 		`CIROOTS_VERSION: "0.1.0"`,
-		"releases/download/v${CIROOTS_VERSION}/ciroots_${CIROOTS_VERSION}_linux_amd64.tar.gz",
+		"uname -m",
+		"sha256sum -c",
+		"checksum mismatch",
+		"download failed",
+		"mkdir -p /usr/local/bin",
+		"stage: .pre",
+		"expire_in: 30 days",
+		"snapshot artifact missing/expired",
 		"raw/snapshot.json?job=ciroots-snapshot",
 		"-s snapshot.json",
 		`--comment-mr "$CI_MERGE_REQUEST_IID"`,
@@ -70,7 +77,7 @@ func TestExampleJob(t *testing.T) {
 			t.Errorf("example job lacks %q", want)
 		}
 	}
-	for _, banned := range []string{"go install", "@latest", "CIROOTS_TOKEN: $CIROOTS_TOKEN", "glab", "--lint"} {
+	for _, banned := range []string{"go install", "@latest", "CIROOTS_TOKEN: $CIROOTS_TOKEN", "glab", "--lint", "linux_amd64.tar.gz\" | tar"} {
 		if strings.Contains(job, banned) {
 			t.Errorf("example job must not contain %q", banned)
 		}

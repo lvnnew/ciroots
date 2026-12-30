@@ -16,6 +16,7 @@ import (
 func newImpactCmd() *cobra.Command {
 	var (
 		project   string
+		mrProject string
 		base      string
 		head      string
 		files     []string
@@ -30,6 +31,7 @@ func newImpactCmd() *cobra.Command {
 		Example: `  ciroots impact --project acme/ci-templates --base v1.2.0 --head HEAD -s snapshot.json
   ciroots impact --project acme/ci-templates --files templates/go.yml -s snapshot.json
   ciroots impact --project acme/ci-templates --base main --head HEAD -s snapshot.json --comment-mr 42
+  ciroots impact --project acme/ci-templates --comment-mr 42 --mr-project 42 -s snapshot.json
   ciroots impact --example-job`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if example {
@@ -87,10 +89,9 @@ func newImpactCmd() *cobra.Command {
 			if !comment {
 				return nil
 			}
-			// The note belongs to the project running the pipeline, which CI exposes as an ID.
-			noteProject := os.Getenv("CI_PROJECT_ID")
-			if noteProject == "" {
-				noteProject = project
+			noteProject := project
+			if mrProject != "" {
+				noteProject = mrProject
 			}
 			updated, err := client.UpsertMRNote(ctx, noteProject, commentMR, impact.NoteMarker, impact.NoteBody(res))
 			if err != nil {
@@ -105,6 +106,7 @@ func newImpactCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "templates project path_with_namespace")
+	cmd.Flags().StringVar(&mrProject, "mr-project", "", "project path or ID that owns the MR for --comment-mr (default: --project)")
 	cmd.Flags().StringVar(&base, "base", "", "base ref (tag/sha/branch)")
 	cmd.Flags().StringVar(&head, "head", "", "head ref")
 	cmd.Flags().StringSliceVar(&files, "files", nil, "explicit changed file paths (skip compare API)")

@@ -12,11 +12,34 @@ import (
 	"strings"
 )
 
-// UpsertMRNote rewrites the newest merge request note starting with marker, or
-// creates one. It needs a token with the api scope.
+// CurrentUser returns the authenticated user's id (GET /user). Needs a token.
+func (c *Client) CurrentUser(ctx context.Context) (id int64, username string, err error) {
+	body, _, err := c.do(ctx, http.MethodGet, "/user", nil)
+	if err != nil {
+		return 0, "", err
+	}
+	var u struct {
+		ID       int64  `json:"id"`
+		Username string `json:"username"`
+	}
+	if err := json.Unmarshal(body, &u); err != nil {
+		return 0, "", err
+	}
+	if u.ID == 0 {
+		return 0, "", fmt.Errorf("GET /user: empty id")
+	}
+	return u.ID, u.Username, nil
+}
+
+// UpsertMRNote rewrites the newest merge request note that starts with marker
+// and was authored by the token's user, or creates one. Needs api scope.
 func (c *Client) UpsertMRNote(ctx context.Context, project string, iid int, marker, body string) (updated bool, err error) {
+	uid, _, err := c.CurrentUser(ctx)
+	if err != nil {
+		return false, fmt.Errorf("current user: %w", err)
+	}
 	notes := fmt.Sprintf("/projects/%s/merge_requests/%d/notes", url.PathEscape(project), iid)
-	id, err := c.findMRNote(ctx, notes, marker)
+	id, err := c.findMRNote(ctx, notes, marker, uid)
 	if err != nil {
 		return false, err
 	}
@@ -25,7 +48,7 @@ func (c *Client) UpsertMRNote(ctx context.Context, project string, iid int, mark
 		if err == nil {
 			return true, nil
 		}
-		// A note left by another user (e.g. a rotated token) may not be editable.
+		// A note left by another token for the same user may not be editable after rotation.
 		var ae *APIError
 		if !errors.As(err, &ae) || (ae.Status != http.StatusForbidden && ae.Status != http.StatusNotFound) {
 			return false, err
@@ -34,7 +57,7 @@ func (c *Client) UpsertMRNote(ctx context.Context, project string, iid int, mark
 	return false, c.sendNote(ctx, http.MethodPost, notes, body)
 }
 
-func (c *Client) findMRNote(ctx context.Context, notes, marker string) (int64, error) {
+func (c *Client) findMRNote(ctx context.Context, notes, marker string, authorID int64) (int64, error) {
 	for page := 1; page > 0; {
 		q := url.Values{}
 		q.Set("sort", "desc")
@@ -49,12 +72,18 @@ func (c *Client) findMRNote(ctx context.Context, notes, marker string) (int64, e
 			ID     int64  `json:"id"`
 			Body   string `json:"body"`
 			System bool   `json:"system"`
+			Author struct {
+				ID int64 `json:"id"`
+			} `json:"author"`
 		}
 		if err := json.Unmarshal(body, &batch); err != nil {
 			return 0, err
 		}
 		for _, n := range batch {
-			if !n.System && strings.HasPrefix(n.Body, marker) {
+			if n.System || n.Author.ID != authorID {
+				continue
+			}
+			if strings.HasPrefix(n.Body, marker) {
 				return n.ID, nil
 			}
 		}

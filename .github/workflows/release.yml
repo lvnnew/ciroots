@@ -39,10 +39,22 @@ jobs:
       - name: Install Syft (SBOM)
         uses: anchore/sbom-action/download-syft@v0
 
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        run: |
+          set -euo pipefail
+          ver="${GITHUB_REF_NAME#v}"
+          chmod +x scripts/changelog-section.sh
+          if ! scripts/changelog-section.sh "$ver" CHANGELOG.md > /tmp/release-notes.md; then
+            echo "::error::CHANGELOG.md has no usable section for v${ver}; add '## [${ver}]' (or '## ${ver}') before tagging"
+            exit 1
+          fi
+          echo "wrote $(wc -l < /tmp/release-notes.md) lines of release notes for v${ver}"
+
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-notes /tmp/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

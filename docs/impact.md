@@ -26,15 +26,15 @@ Consumers that use a template through `component:` or `remote:` are recorded in 
 
 ## MR comment
 
-`--comment-mr <iid>` creates one note on the merge request and updates it on later runs (found by a hidden `<!-- ciroots-impact -->` marker).
+`--comment-mr <iid>` creates one note on the merge request and updates it on later runs (own note only, marked `<!-- ciroots-impact -->`).
 
 | Input | Source |
 |-------|--------|
 | GitLab URL | `--url`, `CIROOTS_URL`, `CI_API_V4_URL` |
-| Project of the MR | `CI_PROJECT_ID`, else `--project` |
+| Project of the MR | `--project` (default); `--mr-project` when the MR lives elsewhere (path or numeric ID) |
 | Token | `--token`, `CIROOTS_TOKEN` — `api` scope |
 
-`CI_JOB_TOKEN` cannot write MR notes.
+`CI_JOB_TOKEN` cannot write MR notes. Notes authored by another user with the same marker are left alone.
 
 ## Token scopes
 
@@ -50,9 +50,10 @@ Consumers that use a template through `component:` or `remote:` are recorded in 
 - `ciroots-snapshot` scans on default-branch pipelines (add a pipeline schedule to keep it fresh) and stores `snapshot.json` as an artifact;
 - `ciroots-impact` runs on merge requests, downloads that artifact and comments on the MR, without rescanning the group.
 
-Both download a pinned release binary into an Alpine image.
+Both download a pinned release binary (arch from `uname -m`, SHA-256 verified) into Alpine (`stage: .pre`).
 
-- The MR job fails with HTTP 404 until one default-branch pipeline with `ciroots-snapshot` has succeeded.
-- A partial scan (exit `3`) fails the snapshot job, so the MR job keeps using the last successful snapshot.
-- Least privilege: set `CIROOTS_TOKEN` to a project access token (`api`) for the templates project only, and `CIROOTS_SCAN_TOKEN` to a protected `read_api` token that can read the consumers.
+- If the default-branch snapshot artifact is missing or expired, `ciroots-impact` falls back to a fresh `scan`.
+- A partial scan (exit `3`) fails the snapshot job; the MR job then rescans or keeps the last successful artifact.
+- Override `CIROOTS_DOWNLOAD_BASE` to point at a local build mirror.
+- Least privilege: `CIROOTS_TOKEN` (`api`) for the templates project; optional `CIROOTS_SCAN_TOKEN` (`read_api`) for consumers.
 - `snapshot.json` lists consumer project paths; anyone who can download the templates project's artifacts can see them.

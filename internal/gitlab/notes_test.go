@@ -12,28 +12,54 @@ import (
 func TestUpsertMRNote(t *testing.T) {
 	const marker = "<!-- m -->"
 	const notes = "/api/v4/projects/acme%2Ftpl/merge_requests/7/notes"
-	own := map[string]any{"id": 5, "body": marker + "\nold"}
-	other := map[string]any{"id": 9, "body": "## ciroots impact\nhuman note"}
+	own := map[string]any{"id": 5, "body": marker + "\nold", "author": map[string]any{"id": 42}}
+	otherAuthor := map[string]any{"id": 9, "body": marker + "\nother", "author": map[string]any{"id": 99}}
+	human := map[string]any{"id": 3, "body": "## ciroots impact\nhuman", "author": map[string]any{"id": 7}}
 
 	for _, tc := range []struct {
 		name      string
+		page1     []map[string]any
 		page2     []map[string]any
 		putStatus int
 		updated   bool
 		writes    []string
 	}{
-		{name: "creates", writes: []string{"POST " + notes}},
-		{name: "updates from second page", page2: []map[string]any{own}, updated: true, writes: []string{"PUT " + notes + "/5"}},
-		{name: "recreates when not editable", page2: []map[string]any{own}, putStatus: http.StatusForbidden,
-			writes: []string{"PUT " + notes + "/5", "POST " + notes}},
+		{
+			name:   "creates when only other authors match marker",
+			page1:  []map[string]any{otherAuthor, human},
+			writes: []string{"POST " + notes},
+		},
+		{
+			name:    "updates own note from second page",
+			page1:   []map[string]any{otherAuthor},
+			page2:   []map[string]any{own},
+			updated: true,
+			writes:  []string{"PUT " + notes + "/5"},
+		},
+		{
+			name:      "recreates when own note not editable",
+			page1:     []map[string]any{own},
+			putStatus: http.StatusForbidden,
+			writes:    []string{"PUT " + notes + "/5", "POST " + notes},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var writes []string
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/v4/user" {
+					_ = json.NewEncoder(w).Encode(map[string]any{"id": 42, "username": "bot"})
+					return
+				}
 				if r.Method == http.MethodGet {
 					if r.URL.Query().Get("page") == "1" {
-						w.Header().Set("X-Next-Page", "2")
-						_ = json.NewEncoder(w).Encode([]map[string]any{other})
+						if len(tc.page2) > 0 {
+							w.Header().Set("X-Next-Page", "2")
+						}
+						page := tc.page1
+						if page == nil {
+							page = []map[string]any{human}
+						}
+						_ = json.NewEncoder(w).Encode(page)
 						return
 					}
 					_ = json.NewEncoder(w).Encode(tc.page2)
@@ -55,7 +81,7 @@ func TestUpsertMRNote(t *testing.T) {
 				t.Fatal(err)
 			}
 			if updated != tc.updated || !slices.Equal(writes, tc.writes) {
-				t.Fatalf("updated=%v writes=%v", updated, writes)
+				t.Fatalf("updated=%v writes=%v want updated=%v writes=%v", updated, writes, tc.updated, tc.writes)
 			}
 		})
 	}

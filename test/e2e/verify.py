@@ -2,6 +2,7 @@
 """Exercise ciroots against seeded GitLab and cross-check with CI lint merged_yaml."""
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
@@ -48,11 +49,11 @@ def note(name: str, ok: bool, detail: str = "") -> None:
     print(f"[{mark}] {name}" + (f" — {detail}" if detail else ""), flush=True)
 
 
-def run(cmd: list[str], env: dict | None = None, check: bool = False) -> subprocess.CompletedProcess:
+def run(cmd: list[str], env: dict | None = None) -> subprocess.CompletedProcess:
     e = os.environ.copy()
     if env:
         e.update(env)
-    return subprocess.run(cmd, capture_output=True, text=True, env=e, check=check)
+    return subprocess.run(cmd, capture_output=True, text=True, env=e)
 
 
 def api(token: str, method: str, path: str, body: dict | None = None) -> tuple[int, object]:
@@ -101,17 +102,14 @@ def main() -> int:
     group_token = env["CIROOTS_GROUP_TOKEN"]
     group = env["CIROOTS_E2E_GROUP"]
     templates = env["CIROOTS_E2E_TEMPLATES"]
+    tpl_id = env.get("CIROOTS_E2E_TEMPLATES_ID", "")
     snap = ROOT / "snapshot.json"
     snap_group = ROOT / "snapshot-group-token.json"
 
-    # --- version ---
     r = run([bin, "version"])
     note("version", r.returncode == 0, r.stdout.strip().splitlines()[0] if r.stdout else r.stderr)
 
-    # --- scan with read_api PAT ---
-    r = run(
-        [bin, "scan", "--group", group, "--url", url, "--token", read_token, "-o", str(snap), "-v"],
-    )
+    r = run([bin, "scan", "--group", group, "--url", url, "--token", read_token, "-o", str(snap), "-v"])
     note("scan (read_api PAT)", r.returncode == 0, r.stderr[-200:] if r.returncode else f"wrote {snap}")
     if r.returncode != 0:
         print(r.stdout, r.stderr)
@@ -130,50 +128,26 @@ def main() -> int:
         str(sorted(p for p in projects if "svc-" in p)),
     )
 
-    # no_ci project should be present with no_ci / broken empty
-    noci_files = [f for f in files if f.get("project_path") == "acme/apps/no-ci" or f.get("project") == "acme/apps/no-ci"]
-    # ProjectPath field name
-    noci = [f for f in files if "no-ci" in json.dumps(f)]
-    note("no-ci project recorded", any("no-ci" in p for p in projects), f"noci_files={len(noci)}")
+    noci_files = [f for f in files if f.get("project") == "acme/apps/no-ci"]
+    note(
+        "no-ci project recorded",
+        "acme/apps/no-ci" in projects
+        and any(f.get("no_ci") is True for f in noci_files),
+        f"noci_files={len(noci_files)} no_ci={any(f.get('no_ci') for f in noci_files)}",
+    )
 
-    # ci_config_path edge for payments
-    pay_edges = [
-        e
-        for e in edges
-        if e.get("from_project") == "acme/apps/svc-payments"
-        or "payments" in str(e.get("from_project", ""))
-    ]
+    pay_edges = [e for e in edges if e.get("from_project") == "acme/apps/svc-payments"]
     note("ci_config_path payments has edges", len(pay_edges) > 0, json.dumps(pay_edges[:2])[:200])
 
-    # nested / glob / component / trigger kinds
     kinds = {e.get("kind") for e in edges}
     note("has project edges", "project" in kinds, str(sorted(kinds)))
     note("has component edge (recorded)", "component" in kinds, str(sorted(kinds)))
-    note("has trigger edge", "trigger" in kinds or any(e.get("kind") == "trigger" for e in edges), str(sorted(kinds)))
-    note(
-        "has local edges",
-        any(e.get("kind") == "local" for e in edges),
-        str(sorted(kinds)),
-    )
+    note("has trigger edge", "trigger" in kinds, str(sorted(kinds)))
+    note("has local edges", "local" in kinds, str(sorted(kinds)))
 
-    # --- scan with group token ---
-    r = run(
-        [
-            bin,
-            "scan",
-            "--group",
-            group,
-            "--url",
-            url,
-            "--token",
-            group_token,
-            "-o",
-            str(snap_group),
-        ],
-    )
+    r = run([bin, "scan", "--group", group, "--url", url, "--token", group_token, "-o", str(snap_group)])
     note("scan (group access token)", r.returncode == 0)
 
-    # --- archived scan ---
     r = run(
         [
             bin,
@@ -193,7 +167,6 @@ def main() -> int:
     arch_paths = {p["path"] for p in arch.get("projects", [])}
     note("scan --archived includes legacy-svc", r.returncode == 0 and "acme/apps/legacy-svc" in arch_paths)
 
-    # --- who-uses / what-uses / graph ---
     r = run([bin, "who-uses", f"{templates}:templates/docker-build.yml", "-s", str(snap)])
     note("who-uses docker-build", r.returncode == 0 and "svc-" in r.stdout, r.stdout[:180].replace("\n", " "))
 
@@ -201,9 +174,9 @@ def main() -> int:
     note("what-uses svc-api", r.returncode == 0 and "go-test" in r.stdout, r.stdout[:180].replace("\n", " "))
 
     r = run([bin, "graph", "-s", str(snap), "--format", "mermaid"])
-    note("graph mermaid", r.returncode == 0 and "flowchart" in r.stdout.lower() or "graph" in r.stdout.lower())
+    out_l = r.stdout.lower()
+    note("graph mermaid", r.returncode == 0 and ("flowchart" in out_l or "graph" in out_l))
 
-    # --- impact ---
     r = run(
         [
             bin,
@@ -243,47 +216,44 @@ def main() -> int:
             "markdown",
         ],
     )
-    note("impact --base/--head", r.returncode == 0 and "ciroots impact" in r.stdout.lower() or "affected" in r.stdout.lower())
+    note(
+        "impact --base/--head",
+        r.returncode == 0 and ("ciroots impact" in r.stdout.lower() or "affected" in r.stdout.lower()),
+    )
 
     r = run([bin, "impact", "--example-job"])
     note(
         "impact --example-job",
         r.returncode == 0
         and "go install" not in r.stdout
-        and ("curl" in r.stdout or "ghcr.io" in r.stdout or "releases/download" in r.stdout),
-        "pinned binary / no @latest",
+        and "uname -m" in r.stdout
+        and "sha256sum" in r.stdout
+        and "stage: .pre" in r.stdout,
+        "arch+checksum+.pre",
     )
 
-    # --- audit / report / demo ---
     r = run([bin, "audit", "-s", str(snap), "--format", "json"])
-    note("audit", r.returncode in (0, 2))  # 2 = fail-on may not be set
-    if r.returncode in (0, 2) and r.stdout.strip().startswith("{"):
+    note("audit", r.returncode in (0, 2))
+    if r.returncode in (0, 2) and r.stdout.strip().startswith(("{", "[")):
         aud = json.loads(r.stdout)
-        findings = aud.get("findings") or aud.get("Findings") or []
-        if isinstance(aud, list):
-            findings = aud
-        # component findings should not duplicate @version in project+ref awkwardly
-        comp_findings = [f for f in findings if "component" in json.dumps(f).lower()]
+        findings = aud.get("findings") if isinstance(aud, dict) else aud
+        if not isinstance(findings, list):
+            findings = []
         dup = False
-        for f in comp_findings:
+        for f in findings:
+            if "component" not in json.dumps(f).lower():
+                continue
             proj = str(f.get("project") or "")
             ref = str(f.get("ref") or "")
-            msg = str(f.get("message") or "")
             if "@" in proj and ref and ref in proj:
                 dup = True
-            if msg.count("@") >= 2 and ref and ref in msg:
-                # name@ver on ver → suspicious duplication
-                if f"{ref}" in proj:
-                    dup = True
-        note("component findings no version dup", not dup, f"comp_findings={len(comp_findings)}")
+        note("component findings no version dup", not dup)
 
     html = ROOT / "report.html"
     r = run([bin, "report", "-s", str(snap), "-o", str(html)])
     note("report html", r.returncode == 0 and html.stat().st_size > 1000)
 
-    # --- merged_yaml cross-check for a consumer ---
-    # Fetch consumer CI and ask GitLab lint for merged_yaml; ensure includes ciroots saw appear in merged content
-    code, proj = api(api_token, "GET", f"/projects/{enc('acme/apps/svc-api')}")
+    code, _ = api(api_token, "GET", f"/projects/{enc('acme/apps/svc-api')}")
     note("api get svc-api", code == 200)
     code, file_body = api(
         api_token,
@@ -291,18 +261,15 @@ def main() -> int:
         f"/projects/{enc('acme/apps/svc-api')}/repository/files/{enc('.gitlab-ci.yml')}?ref=main",
     )
     if code == 200 and isinstance(file_body, dict):
-        import base64
-
         content = base64.b64decode(file_body["content"]).decode()
         valid, merged, errors = lint_merged(api_token, "acme/apps/svc-api", content, "main")
         note("lint svc-api valid", valid, str(errors)[:120])
-        # merged should mention jobs from includes
+        # Strict: merged YAML must include the included template body (go test script).
         note(
             "merged_yaml contains go-test include effect",
-            "go test" in merged.lower() or ".go-test" in merged or "extends" in content,
+            valid and "go test" in merged.lower(),
             "merged_len=%d" % len(merged),
         )
-        # Compare edge targets for svc-api with include paths in content
         api_edges = [e for e in edges if e.get("from_project") == "acme/apps/svc-api"]
         expected_files = {"templates/go-test.yml", "templates/docker-build.yml"}
         got = {e.get("to_path") for e in api_edges if e.get("to_path")}
@@ -310,41 +277,35 @@ def main() -> int:
     else:
         note("fetch svc-api CI", False, f"{code}")
 
-    # Scope check: read_api cannot POST ci/lint (expects 401/403)
-    code, body = api(
+    code, _ = api(
         read_token,
         "POST",
         f"/projects/{enc('acme/apps/svc-api')}/ci/lint",
         {"content": "job:\n  script: [echo]\n", "dry_run": True},
     )
-    note(
-        "read_api cannot ci/lint (needs api scope)",
-        code in (401, 403),
-        f"HTTP {code}",
-    )
+    note("read_api cannot ci/lint (needs api scope)", code in (401, 403), f"HTTP {code}")
     code, body = api(
         api_token,
         "POST",
         f"/projects/{enc('acme/apps/svc-api')}/ci/lint",
         {"content": "job:\n  script: [echo]\n", "dry_run": True},
     )
-    note("api scope can ci/lint", code == 200 and isinstance(body, dict) and body.get("valid") is True, f"HTTP {code}")
+    note(
+        "api scope can ci/lint",
+        code == 200 and isinstance(body, dict) and body.get("valid") is True,
+        f"HTTP {code}",
+    )
 
-    # --- MR impact: linting consumer default config does NOT see MR break ---
     mr_iid = env.get("CIROOTS_E2E_MR_IID", "")
     if mr_iid:
-        # Consumer still lints valid against main templates
         code, file_body = api(
             api_token,
             "GET",
             f"/projects/{enc('acme/apps/svc-web')}/repository/files/{enc('.gitlab-ci.yml')}?ref=main",
         )
         if code == 200 and isinstance(file_body, dict):
-            import base64
-
             content = base64.b64decode(file_body["content"]).decode()
             valid_main, _, _ = lint_merged(api_token, "acme/apps/svc-web", content, "main")
-            # Rewrite include ref main -> break-docker-build for docker-build only (naive)
             rewritten = content.replace("ref: main", "ref: break-docker-build")
             valid_mr, _, errs_mr = lint_merged(api_token, "acme/apps/svc-web", rewritten, "main")
             note("consumer lint on main still valid (MR invisible)", valid_main)
@@ -354,7 +315,65 @@ def main() -> int:
                 str(errs_mr)[:160],
             )
 
-    # listing timeout message (short timeout against group — may or may not hit listing)
+        # --comment-mr create then update (own note only)
+        note_project = tpl_id or templates
+        r1 = run(
+            [
+                bin,
+                "impact",
+                "--project",
+                templates,
+                "--files",
+                "templates/docker-build.yml",
+                "-s",
+                str(snap),
+                "--url",
+                url,
+                "--token",
+                api_token,
+                "--comment-mr",
+                str(mr_iid),
+                "--mr-project",
+                str(note_project),
+                "--format",
+                "markdown",
+            ],
+        )
+        created = r1.returncode == 0 and "created impact note" in r1.stderr
+        updated_first = r1.returncode == 0 and "updated impact note" in r1.stderr
+        note(
+            "comment-mr create-or-update",
+            r1.returncode == 0 and (created or updated_first),
+            r1.stderr.strip()[:120],
+        )
+        r2 = run(
+            [
+                bin,
+                "impact",
+                "--project",
+                templates,
+                "--files",
+                "templates/docker-build.yml",
+                "-s",
+                str(snap),
+                "--url",
+                url,
+                "--token",
+                api_token,
+                "--comment-mr",
+                str(mr_iid),
+                "--mr-project",
+                str(note_project),
+                "--format",
+                "markdown",
+            ],
+        )
+        note(
+            "comment-mr updates own note",
+            r2.returncode == 0 and "updated impact note" in r2.stderr,
+            r2.stderr.strip()[:120],
+        )
+
     r = run(
         [
             bin,
