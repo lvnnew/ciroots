@@ -157,6 +157,7 @@ pipeline:
     ref: main
   - project: %s
     file: templates/go-lint.yml
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
     ref: main
@@ -173,7 +174,7 @@ pipeline:
     ref: main
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl, tpl)},
 		{"northwind/payments/fraud-detector", fmt.Sprintf(`include:
   - project: %s
@@ -181,10 +182,10 @@ pipeline:
     ref: main
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl, tpl)},
 		{"northwind/storefront/checkout-web", fmt.Sprintf(`include:
   - project: %s
@@ -202,12 +203,12 @@ pipeline:
 		{"northwind/storefront/admin-console", fmt.Sprintf(`include:
   - project: %s
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl)},
 		{"northwind/storefront/docs-site", fmt.Sprintf(`include:
   - project: %s
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl)},
 		{"northwind/catalog/inventory-api", fmt.Sprintf(`include:
   - project: %s
@@ -245,7 +246,7 @@ pipeline:
     ref: main
   - project: %s
     file: templates/sast.yml
-    ref: main
+    ref: v2.0.0
   - project: %s
     file: templates/secret-detection.yml
     ref: v2.0.0
@@ -253,18 +254,18 @@ pipeline:
 		{"northwind/comms/sms-bridge", fmt.Sprintf(`include:
   - project: %s
     file: templates/deploy-helm.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/sast.yml
-    ref: main
+    ref: v2.0.0
 `, tpl, sec)},
 		{"northwind/comms/push-dispatcher", fmt.Sprintf(`include:
   - project: %s
     file: templates/deploy-helm.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/sast.yml
-    ref: main
+    ref: v2.0.0
 `, tpl, sec)},
 		{"northwind/identity/auth-service", `include:
   - local: ./ci/local-rules.yml
@@ -286,7 +287,7 @@ pipeline:
     ref: main
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 
 child-pipeline:
   stage: test
@@ -302,7 +303,7 @@ child-pipeline:
     ref: main
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl)},
 		{"northwind/ops/shipping-tracker", fmt.Sprintf(`include:
   - project: %s
@@ -315,7 +316,7 @@ child-pipeline:
 		{"northwind/ops/returns-desk", fmt.Sprintf(`include:
   - project: %s
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl)},
 		{"northwind/observability/analytics-etl", fmt.Sprintf(`include:
   - project: %s
@@ -323,18 +324,18 @@ child-pipeline:
     ref: v1.4.0
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl)},
 		{"northwind/observability/metrics-collector", fmt.Sprintf(`include:
   - project: %s
     file: templates/go-test.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl, tpl)},
 		{"northwind/observability/log-shipper", fmt.Sprintf(`include:
   - project: %s
@@ -342,21 +343,21 @@ child-pipeline:
     ref: v1.4.0
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl, tpl)},
 		{"northwind/observability/trace-collector", fmt.Sprintf(`include:
   - project: %s
     file: templates/go-test.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/secret-detection.yml
     ref: v2.0.0
@@ -364,12 +365,12 @@ child-pipeline:
 		{"northwind/clients/mobile-android", fmt.Sprintf(`include:
   - project: %s
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl)},
 		{"northwind/clients/mobile-ios", fmt.Sprintf(`include:
   - project: %s
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/secret-detection.yml
     ref: v2.0.0
@@ -380,37 +381,37 @@ child-pipeline:
     ref: v1.2.0
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl, tpl)},
 		{"northwind/clients/cli-tools", fmt.Sprintf(`include:
   - project: %s
     file: templates/go-test.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl, tpl)},
 		{"northwind/platform/infra-terraform", fmt.Sprintf(`include:
   - project: %s
     file: templates/deploy-helm.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/sast.yml
-    ref: main
+    ref: v2.0.0
 `, tpl, sec)},
 		{"northwind/platform/helm-charts", fmt.Sprintf(`include:
   - project: %s
     file: templates/deploy-helm.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/sast.yml
-    ref: main
+    ref: v2.0.0
   - project: %s
     file: templates/secret-detection.yml
     ref: v2.0.0
@@ -418,12 +419,12 @@ child-pipeline:
 		{"northwind/platform/runbooks", fmt.Sprintf(`include:
   - project: %s
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl)},
 		{"northwind/platform/chaos-labs", fmt.Sprintf(`include:
   - project: %s
     file: templates/go-test.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/missing-on-purpose.yml
     ref: main
@@ -439,15 +440,15 @@ child-pipeline:
     ref: v1.4.0
   - project: %s
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: %s
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0
 `, tpl, tpl, tpl)},
 		{"northwind/platform/ab-platform", fmt.Sprintf(`include:
   - project: %s
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
   - template: Jobs/Code-Quality.gitlab-ci.yml
 `, tpl)},
 	}

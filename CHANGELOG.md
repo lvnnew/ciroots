@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- Rate limit (429): print Retry-After once; stop if wait > ~1m / remaining `--timeout` (listing fails with `CIROOTS_TOKEN` hint; fetch writes partial `rate_limited`)
+- Timeout/interrupt/rate-limit cutoffs mark files `not_scanned` (not HIGH broken); partial banner; scan exit code `3`
+- Local includes show PIN=`local`; impact counts include local so affected = moving + pinned + local
+- Built-in `include: template:` shown as `Jobs/Code-Quality (GitLab template)`; excluded from pin/moving counts and unpinned findings
+- Graph: label backgrounds, left-side labels, fit-to-view, crossing reduction, hide local-only, hover highlight, legend, default focus on top template
+- Overview: group identical unpinned findings; demo mix more pinned than moving
 - `ci_config_path` `file@group/project[:ref]` and URL forms fetch the other project and record a dependency edge (recovers path from parent group listing when GET omits it)
 - Leading `/` and `./` include paths normalized so GitLab file API is not called with `%2F…` (HTTP 400)
 - `include:project` / `trigger` edges always set `from_path` (who-uses / audit FILE column)

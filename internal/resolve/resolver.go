@@ -192,6 +192,13 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 		case IsForbidden(err):
 			sf.Forbidden = true
 			sf.Error = err.Error()
+		case IsAbort(err) || IsNotScanned(err):
+			sf.NotScanned = true
+			sf.Error = "not scanned: " + err.Error()
+			e.mu.Lock()
+			e.files[key] = sf
+			e.mu.Unlock()
+			return err
 		case IsNotFound(err) && depth == 0 && (filePath == DefaultCIPath || fromKey == ""):
 			sf.NoCI = true
 			sf.Error = "no CI config"
@@ -199,6 +206,15 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 			sf.Broken = true
 			sf.Error = err.Error()
 		default:
+			// Rate-limit and other hard stops: mark not scanned and propagate.
+			if isRateLimitErr(err) {
+				sf.NotScanned = true
+				sf.Error = "not scanned: " + err.Error()
+				e.mu.Lock()
+				e.files[key] = sf
+				e.mu.Unlock()
+				return err
+			}
 			sf.Broken = true
 			sf.Error = err.Error()
 		}
@@ -418,8 +434,10 @@ func (e *Engine) includeTemplate(ctx context.Context, curProject, curPath, curRe
 		FromKey: fromKey, ToKey: toKey, Kind: edgeKind,
 		FromProject: curProject, FromPath: curPath, FromRef: curRef,
 		ToProject: project, ToPath: filePath, ToRef: ref,
-		RefKind: "branch", Moving: true, Depth: depth, ConsumerJob: consumerJob,
-		Conditional: inc.Rules, Unresolved: unresolved, Extra: map[string]string{"template": tmpl},
+		// Built-in templates are neither pinned nor moving for audit/report counts.
+		RefKind: "template", Moving: false, Pinned: false, Depth: depth, ConsumerJob: consumerJob,
+		Conditional: inc.Rules, Unresolved: unresolved,
+		Extra: map[string]string{"template": tmpl, "gitlab_template": "1"},
 	}
 	if e.Opts.RecordTemplatesOnly {
 		edge.Extra["recorded"] = "offline"
@@ -575,4 +593,39 @@ func GlobMatch(pattern string, paths []string) []string {
 		}
 	}
 	return out
+}
+
+func isRateLimitErr(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := err.Error()
+	return strings.Contains(s, "rate limited") || strings.Contains(s, "Rate limited") || strings.Contains(s, "Retry-After")
+}
+
+// MarkProjectNotScanned records a placeholder when a project was never resolved.
+func (e *Engine) MarkProjectNotScanned(proj snapshot.Project, reason string) {
+	ref := proj.DefaultBranch
+	if ref == "" {
+		ref = "HEAD"
+	}
+	cfg := ParseCIConfigPath(proj.CIConfigPath)
+	ciPath := cfg.LocalPath
+	if cfg.IsCrossProject {
+		ciPath = ".gitlab-ci.yml"
+	}
+	if ciPath == "" {
+		ciPath = DefaultCIPath
+	}
+	key := snapshot.FileKey(proj.Path, ref, ciPath)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, ok := e.files[key]; ok {
+		return
+	}
+	e.fileCount++
+	e.files[key] = &snapshot.File{
+		Key: key, ProjectPath: proj.Path, Path: ciPath, Ref: ref,
+		NotScanned: true, Error: "not scanned: " + reason,
+	}
 }

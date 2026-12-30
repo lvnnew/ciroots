@@ -21,14 +21,17 @@ type Options struct {
 }
 
 type Result struct {
-	Project      string       `json:"project"`
-	Base         string       `json:"base,omitempty"`
-	Head         string       `json:"head,omitempty"`
-	ChangedFiles []string     `json:"changed_files"`
-	Affected     []Affected   `json:"affected"`
-	Moving       int          `json:"moving_count"`
-	Pinned       int          `json:"pinned_count"`
-	LintResults  []LintResult `json:"lint_results,omitempty"`
+	Project       string       `json:"project"`
+	Base          string       `json:"base,omitempty"`
+	Head          string       `json:"head,omitempty"`
+	ChangedFiles  []string     `json:"changed_files"`
+	Affected      []Affected   `json:"affected"`
+	Moving        int          `json:"moving_count"`
+	Pinned        int          `json:"pinned_count"`
+	Local         int          `json:"local_count"` // neither pinned nor moving (local / n/a)
+	Partial       bool         `json:"partial,omitempty"`
+	PartialReason string       `json:"partial_reason,omitempty"`
+	LintResults   []LintResult `json:"lint_results,omitempty"`
 }
 
 type Affected struct {
@@ -66,10 +69,12 @@ func Analyze(ctx context.Context, snap *snapshot.Snapshot, opts Options) (*Resul
 	}
 
 	res := &Result{
-		Project:      opts.Project,
-		Base:         opts.Base,
-		Head:         opts.Head,
-		ChangedFiles: changed,
+		Project:       opts.Project,
+		Base:          opts.Base,
+		Head:          opts.Head,
+		ChangedFiles:  changed,
+		Partial:       snap.Meta.Partial,
+		PartialReason: snap.Meta.PartialReason,
 	}
 
 	seen := map[string]struct{}{}
@@ -98,11 +103,13 @@ func Analyze(ctx context.Context, snap *snapshot.Snapshot, opts Options) (*Resul
 			if u.Job != "" {
 				a.Jobs = []string{u.Job}
 			}
-			if a.Moving {
-				res.Moving++
-			}
-			if a.Pinned {
+			switch {
+			case a.Pinned:
 				res.Pinned++
+			case a.Moving:
+				res.Moving++
+			default:
+				res.Local++
 			}
 			res.Affected = append(res.Affected, a)
 		}
@@ -157,8 +164,11 @@ func Markdown(r *Result) string {
 		fmt.Fprintf(&b, " (`%s`…`%s`)", r.Base, r.Head)
 	}
 	b.WriteString("\n\n")
-	fmt.Fprintf(&b, "Changed files: **%d** · Affected consumers: **%d** · Moving refs: **%d** · Pinned refs: **%d**\n\n",
-		len(r.ChangedFiles), len(r.Affected), r.Moving, r.Pinned)
+	if r.Partial {
+		fmt.Fprintf(&b, "> Partial snapshot (%s) — impact may be incomplete.\n\n", r.PartialReason)
+	}
+	fmt.Fprintf(&b, "Changed files: **%d** · Affected: **%d** · Moving: **%d** · Pinned: **%d** · Local: **%d**\n\n",
+		len(r.ChangedFiles), len(r.Affected), r.Moving, r.Pinned, r.Local)
 
 	if len(r.ChangedFiles) > 0 {
 		b.WriteString("### Changed files\n\n")
@@ -177,7 +187,7 @@ func Markdown(r *Result) string {
 	b.WriteString("| Consumer | File | Template | Ref | Pin |\n| --- | --- | --- | --- | --- |\n")
 	for _, a := range r.Affected {
 		fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | `%s` | %s |\n",
-			a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pinLabel(a.Pinned, a.Moving, a.RefKind))
+			a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pinLabel(a.Pinned, a.Moving, a.RefKind, ""))
 	}
 
 	if len(r.LintResults) > 0 {
@@ -198,17 +208,20 @@ func Markdown(r *Result) string {
 	return b.String()
 }
 
-func pinLabel(pinned, moving bool, refKind string) string {
+func pinLabel(pinned, moving bool, refKind, edgeKind string) string {
 	if pinned {
 		return "pinned"
 	}
 	if moving {
 		return "moving"
 	}
-	if refKind != "" && refKind != "n/a" {
-		return refKind
+	if edgeKind == "local" || refKind == "n/a" || refKind == "" {
+		return "local"
 	}
-	return "local"
+	if edgeKind == "template" || refKind == "template" {
+		return "template"
+	}
+	return refKind
 }
 
 // ExampleJob is a sample .gitlab-ci.yml job that posts impact on MRs.

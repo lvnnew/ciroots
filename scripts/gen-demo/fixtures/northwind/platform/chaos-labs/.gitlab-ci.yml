@@ -1,7 +1,7 @@
 include:
   - project: northwind/ci-templates
     file: templates/go-test.yml
-    ref: main
+    ref: v1.4.0
   - project: northwind/ci-templates
     file: templates/missing-on-purpose.yml
     ref: main

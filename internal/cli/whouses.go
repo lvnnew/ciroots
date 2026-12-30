@@ -24,6 +24,9 @@ func newWhoUsesCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if snap.Meta.Partial {
+				_, _ = fmt.Fprintf(os.Stderr, "warning: partial snapshot (%s) — results may be incomplete\n", snap.Meta.PartialReason)
+			}
 			usages, err := query.WhoUses(snap, args[0])
 			if err != nil {
 				return err
@@ -95,11 +98,7 @@ func printUsages(usages []query.Usage, target string) error {
 	case output.FormatMarkdown:
 		rows := make([][]string, 0, len(usages))
 		for _, u := range usages {
-			pin := "moving"
-			if u.Pinned {
-				pin = "pinned"
-			}
-			rows = append(rows, []string{u.ConsumerProject, u.ConsumerFile, u.ToRef, pin, u.EdgeKind})
+			rows = append(rows, []string{u.ConsumerProject, u.ConsumerFile, u.ToRef, pinLabel(u.Pinned, u.Moving, u.RefKind, u.EdgeKind), u.EdgeKind})
 		}
 		_, _ = fmt.Fprintf(os.Stdout, "### who-uses `%s` (%d)\n\n", target, len(usages))
 		return output.WriteMarkdownTable(os.Stdout, []string{"project", "file", "ref", "pin", "kind"}, rows)
@@ -111,10 +110,6 @@ func printUsages(usages []query.Usage, target string) error {
 		}
 		rows := make([][]string, 0, len(usages))
 		for _, u := range usages {
-			pin := "moving"
-			if u.Pinned {
-				pin = "pinned"
-			}
 			chain := ""
 			if len(u.Chain) > 0 {
 				hops := len(u.Chain) - 1
@@ -124,7 +119,7 @@ func printUsages(usages []query.Usage, target string) error {
 					chain = fmt.Sprintf("%d hops", hops)
 				}
 			}
-			rows = append(rows, []string{u.ConsumerProject, u.ConsumerFile, u.ToRef, pin, u.EdgeKind, chain})
+			rows = append(rows, []string{u.ConsumerProject, u.ConsumerFile, u.ToRef, pinLabel(u.Pinned, u.Moving, u.RefKind, u.EdgeKind), u.EdgeKind, chain})
 		}
 		output.PrintTable(o, []string{"PROJECT", "FILE", "REF", "PIN", "KIND", "CHAIN"}, rows)
 		return nil

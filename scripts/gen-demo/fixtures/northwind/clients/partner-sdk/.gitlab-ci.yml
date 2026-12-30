@@ -4,7 +4,7 @@ include:
     ref: v1.2.0
   - project: northwind/ci-templates
     file: templates/go-lint.yml
-    ref: main
+    ref: v1.4.0
   - project: northwind/ci-templates
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0

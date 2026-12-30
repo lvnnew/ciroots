@@ -7,4 +7,4 @@ include:
     ref: main
   - project: northwind/ci-templates
     file: templates/docker-build.yml
-    ref: main
+    ref: v1.4.0

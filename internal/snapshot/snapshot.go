@@ -59,9 +59,10 @@ type File struct {
 	HasSpec     bool     `json:"has_spec,omitempty"`
 	InputKeys   []string `json:"input_keys,omitempty"` // keys only, never values
 	Broken      bool     `json:"broken,omitempty"`
-	NoCI        bool     `json:"no_ci,omitempty"`     // project has no CI config (not an error)
-	Forbidden   bool     `json:"forbidden,omitempty"` // 403 / no access
-	External    bool     `json:"external,omitempty"`  // recorded but not fetched (e.g. template offline)
+	NoCI        bool     `json:"no_ci,omitempty"`       // project has no CI config (not an error)
+	Forbidden   bool     `json:"forbidden,omitempty"`   // 403 / no access
+	External    bool     `json:"external,omitempty"`    // recorded but not fetched (e.g. template offline)
+	NotScanned  bool     `json:"not_scanned,omitempty"` // cut off by timeout/interrupt/rate limit
 	Error       string   `json:"error,omitempty"`
 }
 
