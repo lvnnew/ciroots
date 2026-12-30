@@ -33,4 +33,10 @@ func TestWriteHTML(t *testing.T) {
 	if strings.Contains(out, "<script src=") {
 		t.Fatal("external script not allowed")
 	}
+	// esc must be defined before hash routing (TDZ fix for #graph).
+	idxEsc := strings.Index(out, "const esc")
+	idxHash := strings.Index(out, "location.hash")
+	if idxEsc < 0 || idxHash < 0 || idxEsc > idxHash {
+		t.Fatalf("esc must be declared before location.hash use (esc=%d hash=%d)", idxEsc, idxHash)
+	}
 }

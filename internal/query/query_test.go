@@ -39,6 +39,34 @@ func TestWhoUses(t *testing.T) {
 	}
 }
 
+func TestWhoUsesChainConsumerToTarget(t *testing.T) {
+	usages, err := WhoUses(sampleSnap(), "acme/templates:t.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := snapshot.FileKey("acme/app", "main", ".gitlab-ci.yml")
+	to := snapshot.FileKey("acme/templates", "main", "t.yml")
+	var found bool
+	for _, u := range usages {
+		if u.ConsumerProject != "acme/app" {
+			continue
+		}
+		found = true
+		if len(u.Chain) < 2 {
+			t.Fatalf("chain too short: %+v", u.Chain)
+		}
+		if u.Chain[0] != from {
+			t.Fatalf("chain should start at consumer, got %v", u.Chain)
+		}
+		if u.Chain[len(u.Chain)-1] != to {
+			t.Fatalf("chain should end at target, got %v", u.Chain)
+		}
+	}
+	if !found {
+		t.Fatal("missing acme/app usage")
+	}
+}
+
 func TestWhatUses(t *testing.T) {
 	res, err := WhatUses(sampleSnap(), "acme/app")
 	if err != nil {

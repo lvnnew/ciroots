@@ -1,0 +1,12 @@
+.node-setup:
+  script: ["npm ci"]
+
+build:
+  stage: build
+  extends: [.node-setup]
+  script: ["npm run build"]
+
+test:
+  stage: test
+  extends: [.node-setup]
+  script: ["npm test"]

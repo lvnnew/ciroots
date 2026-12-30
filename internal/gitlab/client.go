@@ -246,13 +246,21 @@ func (c *Client) GetProject(ctx context.Context, pathOrID string) (*Project, err
 // FileContent fetches a repository file (decoded).
 func (c *Client) FileContent(ctx context.Context, project, filePath, ref string) (content []byte, blobSHA string, err error) {
 	encProj := url.PathEscape(project)
-	encFile := url.PathEscape(filePath)
+	encFile := EncodeRepoFilePath(filePath)
 	q := url.Values{}
 	if ref != "" {
 		q.Set("ref", ref)
 	}
 	body, _, err := c.do(ctx, http.MethodGet, "/projects/"+encProj+"/repository/files/"+encFile, q)
 	if err != nil {
+		if ae, ok := err.(*APIError); ok {
+			if ae.NotFound() {
+				return nil, "", notFoundErr(project, filePath, ref, ae.Error())
+			}
+			if ae.Status == 403 {
+				return nil, "", forbiddenErr(project, filePath, ae.Error())
+			}
+		}
 		return nil, "", err
 	}
 	var raw struct {

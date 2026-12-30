@@ -46,6 +46,8 @@ func Run(snap *snapshot.Snapshot) *Report {
 	var findings []Finding
 	findings = append(findings, unpinnedIncludes(snap)...)
 	findings = append(findings, brokenIncludes(snap)...)
+	findings = append(findings, accessDenied(snap)...)
+	findings = append(findings, noCIProjects(snap)...)
 	findings = append(findings, unusedTemplateFiles(snap)...)
 	findings = append(findings, unusedHiddenJobs(snap)...)
 	findings = append(findings, versionSpread(snap)...)
@@ -85,10 +87,7 @@ func unpinnedIncludes(snap *snapshot.Snapshot) []Finding {
 			continue
 		}
 		n++
-		target := e.ToProject + ":" + e.ToPath
-		if e.Component != "" {
-			target = e.Component
-		}
+		target := includeLabel(e)
 		out = append(out, Finding{
 			ID:       fmt.Sprintf("unpinned-%d", n),
 			Rule:     "unpinned-include",
@@ -96,7 +95,7 @@ func unpinnedIncludes(snap *snapshot.Snapshot) []Finding {
 			Project:  e.FromProject,
 			File:     e.FromPath,
 			Ref:      e.ToRef,
-			Message:  "include follows a moving ref (branch) instead of a tag/sha",
+			Message:  fmt.Sprintf("include of %s follows a moving ref instead of a tag/sha", target),
 			Evidence: fmt.Sprintf("%s @ %s (%s)", target, e.ToRef, e.RefKind),
 		})
 	}
@@ -111,17 +110,28 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 			continue
 		}
 		n++
+		target := includeLabel(e)
+		rule := "broken-include"
+		msg := fmt.Sprintf("include of %s could not be resolved", target)
+		if e.Extra != nil && e.Extra["empty_glob"] == "1" {
+			rule = "empty-glob"
+			msg = fmt.Sprintf("local glob %s matched no files", e.ToPath)
+		}
 		out = append(out, Finding{
 			ID:       fmt.Sprintf("broken-edge-%d", n),
-			Rule:     "broken-include",
+			Rule:     rule,
 			Severity: SeverityHigh,
 			Project:  e.FromProject,
 			File:     e.FromPath,
-			Message:  "include could not be resolved",
+			Ref:      e.ToRef,
+			Message:  msg,
 			Evidence: e.Error,
 		})
 	}
 	for _, f := range snap.Files {
+		if f.NoCI || f.Forbidden || f.External {
+			continue
+		}
 		if !f.Broken {
 			continue
 		}
@@ -133,7 +143,51 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 			Project:  f.ProjectPath,
 			File:     f.Path,
 			Ref:      f.Ref,
-			Message:  "CI file missing or unreadable",
+			Message:  fmt.Sprintf("CI file %s is missing or unreadable", f.Path),
+			Evidence: f.Error,
+		})
+	}
+	return out
+}
+
+func accessDenied(snap *snapshot.Snapshot) []Finding {
+	var out []Finding
+	n := 0
+	for _, f := range snap.Files {
+		if !f.Forbidden {
+			continue
+		}
+		n++
+		out = append(out, Finding{
+			ID:       fmt.Sprintf("forbidden-%d", n),
+			Rule:     "no-access",
+			Severity: SeverityMedium,
+			Project:  f.ProjectPath,
+			File:     f.Path,
+			Ref:      f.Ref,
+			Message:  fmt.Sprintf("no access to %s (HTTP 403) — distinct from a broken include", f.Path),
+			Evidence: f.Error,
+		})
+	}
+	return out
+}
+
+func noCIProjects(snap *snapshot.Snapshot) []Finding {
+	var out []Finding
+	n := 0
+	for _, f := range snap.Files {
+		if !f.NoCI {
+			continue
+		}
+		n++
+		out = append(out, Finding{
+			ID:       fmt.Sprintf("no-ci-%d", n),
+			Rule:     "no-ci",
+			Severity: SeverityInfo,
+			Project:  f.ProjectPath,
+			File:     f.Path,
+			Ref:      f.Ref,
+			Message:  "project has no CI config (not a broken include)",
 			Evidence: f.Error,
 		})
 	}
@@ -142,8 +196,6 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 
 func unusedTemplateFiles(snap *snapshot.Snapshot) []Finding {
 	idx := snap.Index()
-	// Heuristic: files under templates/, ci/, .gitlab/ that have no inbound edges
-	// and are not a project's root CI config.
 	roots := map[string]struct{}{}
 	for _, p := range snap.Projects {
 		ci := p.CIConfigPath
@@ -156,6 +208,9 @@ func unusedTemplateFiles(snap *snapshot.Snapshot) []Finding {
 	var out []Finding
 	n := 0
 	for _, f := range snap.Files {
+		if f.NoCI || f.Forbidden || f.External || f.Broken {
+			continue
+		}
 		if _, isRoot := roots[f.Key]; isRoot {
 			continue
 		}
@@ -173,16 +228,15 @@ func unusedTemplateFiles(snap *snapshot.Snapshot) []Finding {
 			Project:  f.ProjectPath,
 			File:     f.Path,
 			Ref:      f.Ref,
-			Message:  "template file has no consumers in this snapshot",
+			Message:  fmt.Sprintf("template file %s has no consumers in this snapshot", f.Path),
 		})
 	}
 	return out
 }
 
 func unusedHiddenJobs(snap *snapshot.Snapshot) []Finding {
-	// Collect all extends / !reference targets
 	used := map[string]struct{}{}
-	defined := map[string][]string{} // project/file → hidden jobs
+	defined := map[string][]string{}
 
 	for _, f := range snap.Files {
 		for _, j := range f.Jobs {
@@ -225,7 +279,7 @@ func unusedHiddenJobs(snap *snapshot.Snapshot) []Finding {
 				Severity: SeverityInfo,
 				Project:  f.ProjectPath,
 				File:     f.Path,
-				Message:  fmt.Sprintf("hidden job %q is never extended or referenced in this snapshot", job),
+				Message:  fmt.Sprintf("hidden job %q in %s is never extended or referenced in this snapshot", job, f.Path),
 			})
 		}
 	}
@@ -233,7 +287,6 @@ func unusedHiddenJobs(snap *snapshot.Snapshot) []Finding {
 }
 
 func versionSpread(snap *snapshot.Snapshot) []Finding {
-	// Group project includes by to_project+to_path → set of refs
 	type key struct{ project, path string }
 	refs := map[key]map[string]int{}
 	for _, e := range snap.Edges {
@@ -271,7 +324,7 @@ func versionSpread(snap *snapshot.Snapshot) []Finding {
 			Severity: SeverityMedium,
 			Project:  k.project,
 			File:     k.path,
-			Message:  "same template included at multiple refs",
+			Message:  fmt.Sprintf("%s is included at multiple refs", k.project+":"+k.path),
 			Evidence: strings.Join(parts, ", "),
 		})
 	}
@@ -279,7 +332,6 @@ func versionSpread(snap *snapshot.Snapshot) []Finding {
 }
 
 func outdatedHints(snap *snapshot.Snapshot) []Finding {
-	// Soft signal: includes pinned to refs that look like old v0.x while others use newer
 	type key struct{ project, path string }
 	tags := map[key][]string{}
 	for _, e := range snap.Edges {
@@ -303,11 +355,31 @@ func outdatedHints(snap *snapshot.Snapshot) []Finding {
 			Severity: SeverityLow,
 			Project:  k.project,
 			File:     k.path,
-			Message:  "multiple tag versions in use; some consumers may be behind",
+			Message:  fmt.Sprintf("%s has multiple tag versions in use; some consumers may be behind", k.project+":"+k.path),
 			Evidence: strings.Join(list, ", "),
 		})
 	}
 	return out
+}
+
+func includeLabel(e snapshot.Edge) string {
+	if e.Component != "" {
+		return e.Component
+	}
+	if e.RemoteURL != "" {
+		return e.RemoteURL
+	}
+	if e.ToProject != "" {
+		label := e.ToProject + ":" + e.ToPath
+		if e.ToRef != "" {
+			label += "@" + e.ToRef
+		}
+		return label
+	}
+	if e.ToPath != "" {
+		return e.ToPath
+	}
+	return "(unknown include)"
 }
 
 func looksLikeTemplate(path string) bool {

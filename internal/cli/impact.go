@@ -51,7 +51,8 @@ func newImpactCmd() *cobra.Command {
 				baseURL = "https://gitlab.com"
 			}
 			var client *gitlab.Client
-			if token != "" && (lint || (len(files) == 0 && base != "" && head != "")) {
+			// Compare works anonymously for public projects; lint still needs a token when required by the instance.
+			if lint || (len(files) == 0 && base != "" && head != "") {
 				client = gitlab.New(baseURL, token)
 			}
 			ctx := cmd.Context()
@@ -76,22 +77,14 @@ func newImpactCmd() *cobra.Command {
 			case output.FormatCSV:
 				rows := make([][]string, 0, len(res.Affected))
 				for _, a := range res.Affected {
-					pin := "moving"
-					if a.Pinned {
-						pin = "pinned"
-					}
-					rows = append(rows, []string{a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pin})
+					rows = append(rows, []string{a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pinLabel(a.Pinned, a.Moving, a.RefKind)})
 				}
 				return output.WriteCSV(os.Stdout, []string{"consumer", "file", "template", "ref", "pin"}, rows)
 			case output.FormatTable, output.FormatCompact:
 				output.Section(o, fmt.Sprintf("impact %s  affected=%d moving=%d pinned=%d", project, len(res.Affected), res.Moving, res.Pinned))
 				rows := make([][]string, 0, len(res.Affected))
 				for _, a := range res.Affected {
-					pin := "moving"
-					if a.Pinned {
-						pin = "pinned"
-					}
-					rows = append(rows, []string{a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pin})
+					rows = append(rows, []string{a.ConsumerProject, a.ConsumerFile, a.TemplatePath, a.TemplateRef, pinLabel(a.Pinned, a.Moving, a.RefKind)})
 				}
 				output.PrintTable(o, []string{"CONSUMER", "FILE", "TEMPLATE", "REF", "PIN"}, rows)
 				return nil
@@ -110,4 +103,17 @@ func newImpactCmd() *cobra.Command {
 	cmd.Flags().StringVar(&baseURL, "url", "", "GitLab base URL")
 	cmd.Flags().StringVar(&token, "token", "", "GitLab token")
 	return cmd
+}
+
+func pinLabel(pinned, moving bool, refKind string) string {
+	if pinned {
+		return "pinned"
+	}
+	if moving {
+		return "moving"
+	}
+	if refKind != "" && refKind != "n/a" {
+		return refKind
+	}
+	return "local"
 }

@@ -31,6 +31,8 @@ type Meta struct {
 	ProjectN    int       `json:"project_count"`
 	FileN       int       `json:"file_count"`
 	EdgeN       int       `json:"edge_count"`
+	Partial     bool      `json:"partial,omitempty"` // interrupted or timed out
+	PartialReason string  `json:"partial_reason,omitempty"`
 }
 
 type Project struct {
@@ -57,6 +59,9 @@ type File struct {
 	HasSpec     bool     `json:"has_spec,omitempty"`
 	InputKeys   []string `json:"input_keys,omitempty"` // keys only, never values
 	Broken      bool     `json:"broken,omitempty"`
+	NoCI        bool     `json:"no_ci,omitempty"`        // project has no CI config (not an error)
+	Forbidden   bool     `json:"forbidden,omitempty"`    // 403 / no access
+	External    bool     `json:"external,omitempty"`     // recorded but not fetched (e.g. template offline)
 	Error       string   `json:"error,omitempty"`
 }
 
@@ -97,10 +102,13 @@ type Edge struct {
 	Extra       map[string]string `json:"extra,omitempty"`
 }
 
-// FileKey builds the canonical file identity.
+// FileKey builds the canonical file identity. Paths are normalized (no leading /).
 func FileKey(project, ref, path string) string {
 	project = strings.Trim(project, "/")
-	path = strings.TrimPrefix(path, "/")
+	path = strings.TrimPrefix(strings.ReplaceAll(path, "\\", "/"), "/")
+	for strings.HasPrefix(path, "./") {
+		path = strings.TrimPrefix(path, "./")
+	}
 	if ref == "" {
 		ref = "HEAD"
 	}

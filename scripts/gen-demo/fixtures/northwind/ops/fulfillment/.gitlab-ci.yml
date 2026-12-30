@@ -1,0 +1,7 @@
+include:
+  - project: northwind/ci-templates
+    file: templates/rules-gated.yml
+    ref: main
+  - project: northwind/ci-templates
+    file: templates/docker-build.yml
+    ref: main
