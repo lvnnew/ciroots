@@ -1,0 +1,118 @@
+version: 2
+
+project_name: ciroots
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: ciroots
+    main: ./cmd/ciroots
+    binary: ciroots
+    ldflags:
+      - -s -w
+      - -X github.com/lvnnew/ciroots/internal/version.Version={{.Version}}
+      - -X github.com/lvnnew/ciroots/internal/version.Commit={{.ShortCommit}}
+      - -X github.com/lvnnew/ciroots/internal/version.Date={{.Date}}
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - examples/*
+
+checksum:
+  name_template: "{{ .ProjectName }}_{{ .Version }}_checksums.txt"
+  algorithm: sha256
+
+sboms:
+  - artifacts: archive
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^chore:\\s*release"
+      - "^Merge pull request"
+
+dockers:
+  - id: linux-amd64
+    goos: linux
+    goarch: amd64
+    ids: [ciroots]
+    image_templates:
+      - "ghcr.io/lvnnew/ciroots:{{ .Version }}-amd64"
+    dockerfile: Dockerfile
+    use: buildx
+    build_flag_templates:
+      - "--pull"
+      - "--platform=linux/amd64"
+      - "--label=org.opencontainers.image.title=ciroots"
+      - "--label=org.opencontainers.image.description=Map shared GitLab CI templates across projects"
+      - "--label=org.opencontainers.image.source=https://github.com/lvnnew/ciroots"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.licenses=Apache-2.0"
+
+  - id: linux-arm64
+    goos: linux
+    goarch: arm64
+    ids: [ciroots]
+    image_templates:
+      - "ghcr.io/lvnnew/ciroots:{{ .Version }}-arm64"
+    dockerfile: Dockerfile
+    use: buildx
+    build_flag_templates:
+      - "--pull"
+      - "--platform=linux/arm64"
+      - "--label=org.opencontainers.image.title=ciroots"
+      - "--label=org.opencontainers.image.description=Map shared GitLab CI templates across projects"
+      - "--label=org.opencontainers.image.source=https://github.com/lvnnew/ciroots"
+      - "--label=org.opencontainers.image.version={{ .Version }}"
+      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
+      - "--label=org.opencontainers.image.licenses=Apache-2.0"
+
+docker_manifests:
+  - name_template: "ghcr.io/lvnnew/ciroots:{{ .Version }}"
+    image_templates:
+      - "ghcr.io/lvnnew/ciroots:{{ .Version }}-amd64"
+      - "ghcr.io/lvnnew/ciroots:{{ .Version }}-arm64"
+  - name_template: "ghcr.io/lvnnew/ciroots:latest"
+    image_templates:
+      - "ghcr.io/lvnnew/ciroots:{{ .Version }}-amd64"
+      - "ghcr.io/lvnnew/ciroots:{{ .Version }}-arm64"
+
+release:
+  github:
+    owner: lvnnew
+    name: ciroots
+  draft: false
+  prerelease: auto
+  name_template: "v{{ .Version }}"
+  footer: |
+    ## Install
+
+    ```bash
+    curl -sL "https://github.com/lvnnew/ciroots/releases/download/v{{ .Version }}/ciroots_{{ .Version }}_linux_amd64.tar.gz" | tar xz
+    ./ciroots version
+    ```
+
+    Docker: `docker run --rm ghcr.io/lvnnew/ciroots:{{ .Version }} demo`

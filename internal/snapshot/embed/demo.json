@@ -1,0 +1,2849 @@
+{
+  "version": "1",
+  "meta": {
+    "source": "demo",
+    "base_url": "https://gitlab.example.com",
+    "group_path": "northwind",
+    "captured_at": "2026-12-30T12:00:00Z",
+    "tool_version": "0.1.0-dev",
+    "project_count": 41,
+    "file_count": 60,
+    "edge_count": 97
+  },
+  "projects": [
+    {
+      "id": 19,
+      "path": "northwind/catalog/catalog-service",
+      "name": "catalog-service",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/catalog/catalog-service"
+    },
+    {
+      "id": 18,
+      "path": "northwind/catalog/inventory-api",
+      "name": "inventory-api",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/catalog/inventory-api"
+    },
+    {
+      "id": 21,
+      "path": "northwind/catalog/recommend-engine",
+      "name": "recommend-engine",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/catalog/recommend-engine"
+    },
+    {
+      "id": 20,
+      "path": "northwind/catalog/search-indexer",
+      "name": "search-indexer",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/catalog/search-indexer"
+    },
+    {
+      "id": 1,
+      "path": "northwind/ci-templates",
+      "name": "ci-templates",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/ci-templates"
+    },
+    {
+      "id": 41,
+      "path": "northwind/clients/cli-tools",
+      "name": "cli-tools",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/clients/cli-tools"
+    },
+    {
+      "id": 38,
+      "path": "northwind/clients/mobile-android",
+      "name": "mobile-android",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/clients/mobile-android"
+    },
+    {
+      "id": 39,
+      "path": "northwind/clients/mobile-ios",
+      "name": "mobile-ios",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/clients/mobile-ios"
+    },
+    {
+      "id": 40,
+      "path": "northwind/clients/partner-sdk",
+      "name": "partner-sdk",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/clients/partner-sdk"
+    },
+    {
+      "id": 23,
+      "path": "northwind/comms/email-relay",
+      "name": "email-relay",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/comms/email-relay"
+    },
+    {
+      "id": 22,
+      "path": "northwind/comms/notify-gateway",
+      "name": "notify-gateway",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/comms/notify-gateway"
+    },
+    {
+      "id": 25,
+      "path": "northwind/comms/push-dispatcher",
+      "name": "push-dispatcher",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/comms/push-dispatcher"
+    },
+    {
+      "id": 24,
+      "path": "northwind/comms/sms-bridge",
+      "name": "sms-bridge",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/comms/sms-bridge"
+    },
+    {
+      "id": 26,
+      "path": "northwind/identity/auth-service",
+      "name": "auth-service",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/identity/auth-service"
+    },
+    {
+      "id": 28,
+      "path": "northwind/identity/identity-ui",
+      "name": "identity-ui",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/identity/identity-ui"
+    },
+    {
+      "id": 27,
+      "path": "northwind/identity/session-store",
+      "name": "session-store",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/identity/session-store"
+    },
+    {
+      "id": 29,
+      "path": "northwind/identity/sso-bridge",
+      "name": "sso-bridge",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/identity/sso-bridge"
+    },
+    {
+      "id": 34,
+      "path": "northwind/observability/analytics-etl",
+      "name": "analytics-etl",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/observability/analytics-etl"
+    },
+    {
+      "id": 36,
+      "path": "northwind/observability/log-shipper",
+      "name": "log-shipper",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/observability/log-shipper"
+    },
+    {
+      "id": 35,
+      "path": "northwind/observability/metrics-collector",
+      "name": "metrics-collector",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/observability/metrics-collector"
+    },
+    {
+      "id": 37,
+      "path": "northwind/observability/trace-collector",
+      "name": "trace-collector",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/observability/trace-collector"
+    },
+    {
+      "id": 31,
+      "path": "northwind/ops/fulfillment",
+      "name": "fulfillment",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/ops/fulfillment"
+    },
+    {
+      "id": 30,
+      "path": "northwind/ops/orders-api",
+      "name": "orders-api",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/ops/orders-api"
+    },
+    {
+      "id": 33,
+      "path": "northwind/ops/returns-desk",
+      "name": "returns-desk",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/ops/returns-desk"
+    },
+    {
+      "id": 32,
+      "path": "northwind/ops/shipping-tracker",
+      "name": "shipping-tracker",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/ops/shipping-tracker"
+    },
+    {
+      "id": 11,
+      "path": "northwind/payments/billing-worker",
+      "name": "billing-worker",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/payments/billing-worker"
+    },
+    {
+      "id": 13,
+      "path": "northwind/payments/fraud-detector",
+      "name": "fraud-detector",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/payments/fraud-detector"
+    },
+    {
+      "id": 12,
+      "path": "northwind/payments/ledger-service",
+      "name": "ledger-service",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/payments/ledger-service"
+    },
+    {
+      "id": 10,
+      "path": "northwind/payments/payments-api",
+      "name": "payments-api",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/payments/payments-api"
+    },
+    {
+      "id": 48,
+      "path": "northwind/platform/ab-platform",
+      "name": "ab-platform",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/platform/ab-platform"
+    },
+    {
+      "id": 45,
+      "path": "northwind/platform/chaos-labs",
+      "name": "chaos-labs",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "archived": true,
+      "web_url": "https://gitlab.example.com/northwind/platform/chaos-labs"
+    },
+    {
+      "id": 46,
+      "path": "northwind/platform/data-lake",
+      "name": "data-lake",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/platform/data-lake"
+    },
+    {
+      "id": 47,
+      "path": "northwind/platform/feature-flags",
+      "name": "feature-flags",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/platform/feature-flags"
+    },
+    {
+      "id": 43,
+      "path": "northwind/platform/helm-charts",
+      "name": "helm-charts",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/platform/helm-charts"
+    },
+    {
+      "id": 42,
+      "path": "northwind/platform/infra-terraform",
+      "name": "infra-terraform",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/platform/infra-terraform"
+    },
+    {
+      "id": 44,
+      "path": "northwind/platform/runbooks",
+      "name": "runbooks",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/platform/runbooks"
+    },
+    {
+      "id": 2,
+      "path": "northwind/security-ci",
+      "name": "security-ci",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/security-ci"
+    },
+    {
+      "id": 16,
+      "path": "northwind/storefront/admin-console",
+      "name": "admin-console",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/storefront/admin-console"
+    },
+    {
+      "id": 14,
+      "path": "northwind/storefront/checkout-web",
+      "name": "checkout-web",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/storefront/checkout-web"
+    },
+    {
+      "id": 17,
+      "path": "northwind/storefront/docs-site",
+      "name": "docs-site",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/storefront/docs-site"
+    },
+    {
+      "id": 15,
+      "path": "northwind/storefront/merchant-portal",
+      "name": "merchant-portal",
+      "default_branch": "main",
+      "ci_config_path": ".gitlab-ci.yml",
+      "web_url": "https://gitlab.example.com/northwind/storefront/merchant-portal"
+    }
+  ],
+  "files": [
+    {
+      "key": "northwind/catalog/catalog-service@main:.gitlab-ci.yml",
+      "project": "northwind/catalog/catalog-service",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/catalog/inventory-api@main:.gitlab-ci.yml",
+      "project": "northwind/catalog/inventory-api",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/catalog/recommend-engine@main:.gitlab-ci.yml",
+      "project": "northwind/catalog/recommend-engine",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/catalog/search-indexer@main:.gitlab-ci.yml",
+      "project": "northwind/catalog/search-indexer",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/catalog/search-indexer@main:ci/local-rules.yml",
+      "project": "northwind/catalog/search-indexer",
+      "path": "ci/local-rules.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".local-hidden",
+          "hidden": true
+        },
+        {
+          "name": "local-check",
+          "extends": [
+            ".local-hidden"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:.gitlab-ci.yml",
+      "project": "northwind/ci-templates",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "lint-templates",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/deploy-helm.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/deploy-helm.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".helm-deploy",
+          "hidden": true,
+          "stage": "deploy"
+        },
+        {
+          "name": "deploy-staging",
+          "stage": "deploy",
+          "extends": [
+            ".helm-deploy"
+          ]
+        },
+        {
+          "name": "deploy-prod",
+          "stage": "deploy",
+          "extends": [
+            ".helm-deploy"
+          ]
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/docker-build.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/docker-build.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".docker-base",
+          "hidden": true
+        },
+        {
+          "name": "docker-build",
+          "stage": "build",
+          "extends": [
+            ".docker-base"
+          ]
+        },
+        {
+          "name": "docker-scan",
+          "stage": "test",
+          "extends": [
+            ".docker-base"
+          ],
+          "references": [
+            ".docker-base/variables"
+          ]
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/go-lint.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/go-lint.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".golangci",
+          "hidden": true,
+          "stage": "test"
+        },
+        {
+          "name": "lint",
+          "stage": "test",
+          "extends": [
+            ".golangci"
+          ]
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/go-test.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/go-test.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".go-cache",
+          "hidden": true,
+          "stage": "build"
+        },
+        {
+          "name": ".go-test",
+          "hidden": true,
+          "stage": "test",
+          "extends": [
+            ".go-cache"
+          ]
+        },
+        {
+          "name": "go-unit",
+          "stage": "test",
+          "extends": [
+            ".go-test"
+          ]
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/node-build.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/node-build.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".node-setup",
+          "hidden": true
+        },
+        {
+          "name": "build",
+          "stage": "build",
+          "extends": [
+            ".node-setup"
+          ]
+        },
+        {
+          "name": "test",
+          "stage": "test",
+          "extends": [
+            ".node-setup"
+          ]
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/python-test.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/python-test.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".pytest",
+          "hidden": true
+        },
+        {
+          "name": "pytest",
+          "stage": "test",
+          "extends": [
+            ".pytest"
+          ]
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/rules-gated.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/rules-gated.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "nightly",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@main:templates/unused-legacy.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/unused-legacy.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".legacy-job",
+          "hidden": true
+        },
+        {
+          "name": "legacy-check",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@v1.2.0:templates/go-test.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/go-test.yml",
+      "ref": "v1.2.0",
+      "ref_kind": "tag",
+      "jobs": [
+        {
+          "name": ".go-cache",
+          "hidden": true,
+          "stage": "build"
+        },
+        {
+          "name": ".go-test",
+          "hidden": true,
+          "stage": "test",
+          "extends": [
+            ".go-cache"
+          ]
+        },
+        {
+          "name": "go-unit",
+          "stage": "test",
+          "extends": [
+            ".go-test"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/ci-templates@v1.4.0:templates/go-test.yml",
+      "project": "northwind/ci-templates",
+      "path": "templates/go-test.yml",
+      "ref": "v1.4.0",
+      "ref_kind": "tag",
+      "jobs": [
+        {
+          "name": ".go-cache",
+          "hidden": true,
+          "stage": "build"
+        },
+        {
+          "name": ".go-test",
+          "hidden": true,
+          "stage": "test",
+          "extends": [
+            ".go-cache"
+          ]
+        },
+        {
+          "name": "go-unit",
+          "stage": "test",
+          "extends": [
+            ".go-test"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/clients/cli-tools@main:.gitlab-ci.yml",
+      "project": "northwind/clients/cli-tools",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/clients/cli-tools@main:ci/local-rules.yml",
+      "project": "northwind/clients/cli-tools",
+      "path": "ci/local-rules.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".local-hidden",
+          "hidden": true
+        },
+        {
+          "name": "local-check",
+          "extends": [
+            ".local-hidden"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/clients/mobile-android@main:.gitlab-ci.yml",
+      "project": "northwind/clients/mobile-android",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/clients/mobile-ios@main:.gitlab-ci.yml",
+      "project": "northwind/clients/mobile-ios",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/clients/partner-sdk@main:.gitlab-ci.yml",
+      "project": "northwind/clients/partner-sdk",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/comms/email-relay@main:.gitlab-ci.yml",
+      "project": "northwind/comms/email-relay",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/comms/notify-gateway@main:.gitlab-ci.yml",
+      "project": "northwind/comms/notify-gateway",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/comms/push-dispatcher@main:.gitlab-ci.yml",
+      "project": "northwind/comms/push-dispatcher",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/comms/sms-bridge@main:.gitlab-ci.yml",
+      "project": "northwind/comms/sms-bridge",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/identity/auth-service@main:.gitlab-ci.yml",
+      "project": "northwind/identity/auth-service",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/identity/identity-ui@main:.gitlab-ci.yml",
+      "project": "northwind/identity/identity-ui",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/identity/session-store@main:.gitlab-ci.yml",
+      "project": "northwind/identity/session-store",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/identity/session-store@main:ci/local-rules.yml",
+      "project": "northwind/identity/session-store",
+      "path": "ci/local-rules.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".local-hidden",
+          "hidden": true
+        },
+        {
+          "name": "local-check",
+          "extends": [
+            ".local-hidden"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/identity/sso-bridge@main:.gitlab-ci.yml",
+      "project": "northwind/identity/sso-bridge",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/observability/analytics-etl@main:.gitlab-ci.yml",
+      "project": "northwind/observability/analytics-etl",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/observability/analytics-etl@main:ci/local-rules.yml",
+      "project": "northwind/observability/analytics-etl",
+      "path": "ci/local-rules.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".local-hidden",
+          "hidden": true
+        },
+        {
+          "name": "local-check",
+          "extends": [
+            ".local-hidden"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/observability/log-shipper@main:.gitlab-ci.yml",
+      "project": "northwind/observability/log-shipper",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/observability/metrics-collector@main:.gitlab-ci.yml",
+      "project": "northwind/observability/metrics-collector",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/observability/trace-collector@main:.gitlab-ci.yml",
+      "project": "northwind/observability/trace-collector",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ops/fulfillment@main:.gitlab-ci.yml",
+      "project": "northwind/ops/fulfillment",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ops/orders-api@main:.gitlab-ci.yml",
+      "project": "northwind/ops/orders-api",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ops/returns-desk@main:.gitlab-ci.yml",
+      "project": "northwind/ops/returns-desk",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/ops/shipping-tracker@main:.gitlab-ci.yml",
+      "project": "northwind/ops/shipping-tracker",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/payments/billing-worker@main:.gitlab-ci.yml",
+      "project": "northwind/payments/billing-worker",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/payments/fraud-detector@main:.gitlab-ci.yml",
+      "project": "northwind/payments/fraud-detector",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/payments/fraud-detector@main:ci/local-rules.yml",
+      "project": "northwind/payments/fraud-detector",
+      "path": "ci/local-rules.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".local-hidden",
+          "hidden": true
+        },
+        {
+          "name": "local-check",
+          "extends": [
+            ".local-hidden"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/payments/ledger-service@main:.gitlab-ci.yml",
+      "project": "northwind/payments/ledger-service",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/payments/payments-api@main:.gitlab-ci.yml",
+      "project": "northwind/payments/payments-api",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/platform/ab-platform@main:.gitlab-ci.yml",
+      "project": "northwind/platform/ab-platform",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/platform/ab-platform@main:ci/local-rules.yml",
+      "project": "northwind/platform/ab-platform",
+      "path": "ci/local-rules.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": ".local-hidden",
+          "hidden": true
+        },
+        {
+          "name": "local-check",
+          "extends": [
+            ".local-hidden"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "northwind/platform/chaos-labs@main:.gitlab-ci.yml",
+      "project": "northwind/platform/chaos-labs",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/platform/data-lake@main:.gitlab-ci.yml",
+      "project": "northwind/platform/data-lake",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/platform/feature-flags@main:.gitlab-ci.yml",
+      "project": "northwind/platform/feature-flags",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/platform/helm-charts@main:.gitlab-ci.yml",
+      "project": "northwind/platform/helm-charts",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/platform/infra-terraform@main:.gitlab-ci.yml",
+      "project": "northwind/platform/infra-terraform",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/platform/runbooks@main:.gitlab-ci.yml",
+      "project": "northwind/platform/runbooks",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/security-ci@main:templates/dependency-scanning.yml",
+      "project": "northwind/security-ci",
+      "path": "templates/dependency-scanning.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "dependency-scanning",
+          "stage": "test"
+        }
+      ]
+    },
+    {
+      "key": "northwind/security-ci@main:templates/sast.yml",
+      "project": "northwind/security-ci",
+      "path": "templates/sast.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "sast",
+          "stage": "test"
+        }
+      ]
+    },
+    {
+      "key": "northwind/security-ci@main:templates/secret-detection.yml",
+      "project": "northwind/security-ci",
+      "path": "templates/secret-detection.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "secret-detection",
+          "stage": "test"
+        }
+      ]
+    },
+    {
+      "key": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "project": "northwind/security-ci",
+      "path": "templates/secret-detection.yml",
+      "ref": "v2.0.0",
+      "ref_kind": "tag",
+      "jobs": [
+        {
+          "name": "secret-detection",
+          "stage": "test"
+        }
+      ]
+    },
+    {
+      "key": "northwind/storefront/admin-console@main:.gitlab-ci.yml",
+      "project": "northwind/storefront/admin-console",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/storefront/checkout-web@main:.gitlab-ci.yml",
+      "project": "northwind/storefront/checkout-web",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/storefront/docs-site@main:.gitlab-ci.yml",
+      "project": "northwind/storefront/docs-site",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    },
+    {
+      "key": "northwind/storefront/merchant-portal@main:.gitlab-ci.yml",
+      "project": "northwind/storefront/merchant-portal",
+      "path": ".gitlab-ci.yml",
+      "ref": "main",
+      "ref_kind": "branch",
+      "jobs": [
+        {
+          "name": "pipeline",
+          "stage": "test"
+        }
+      ],
+      "stages": [
+        "build",
+        "test",
+        "deploy"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "northwind/payments/payments-api@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/node-build.yml",
+      "kind": "project",
+      "from_project": "northwind/payments/payments-api",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/node-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e10",
+      "from": "northwind/storefront/checkout-web@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/rules-gated.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/checkout-web",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/rules-gated.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "rules": "if: $NIGHTLY",
+      "conditional": true
+    },
+    {
+      "id": "e11",
+      "from": "northwind/storefront/checkout-web@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "trigger",
+      "from_project": "northwind/storefront/checkout-web",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "consumer_job": "child-pipeline"
+    },
+    {
+      "id": "e12",
+      "from": "northwind/storefront/merchant-portal@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/merchant-portal",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e13",
+      "from": "northwind/storefront/merchant-portal@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/merchant-portal",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e14",
+      "from": "northwind/storefront/merchant-portal@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/merchant-portal",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e15",
+      "from": "northwind/storefront/admin-console@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/admin-console",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e16",
+      "from": "northwind/storefront/admin-console@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/admin-console",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e17",
+      "from": "northwind/storefront/admin-console@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/admin-console",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e18",
+      "from": "northwind/storefront/docs-site@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/node-build.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/docs-site",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/node-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e19",
+      "from": "northwind/storefront/docs-site@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/docs-site",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e2",
+      "from": "northwind/payments/billing-worker@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/python-test.yml",
+      "kind": "project",
+      "from_project": "northwind/payments/billing-worker",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/python-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e20",
+      "from": "northwind/catalog/inventory-api@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/python-test.yml",
+      "kind": "project",
+      "from_project": "northwind/catalog/inventory-api",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/python-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e21",
+      "from": "northwind/catalog/inventory-api@main:.gitlab-ci.yml",
+      "kind": "component",
+      "from_project": "northwind/catalog/inventory-api",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "component": "gitlab.example.com/northwind/ci-components/sast@~1.0"
+    },
+    {
+      "id": "e22",
+      "from": "northwind/catalog/catalog-service@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/deploy-helm.yml",
+      "kind": "project",
+      "from_project": "northwind/catalog/catalog-service",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/deploy-helm.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e23",
+      "from": "northwind/catalog/catalog-service@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@main:templates/sast.yml",
+      "kind": "project",
+      "from_project": "northwind/catalog/catalog-service",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/sast.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e24",
+      "from": "northwind/catalog/search-indexer@main:.gitlab-ci.yml",
+      "to": "northwind/catalog/search-indexer@main:ci/local-rules.yml",
+      "kind": "local",
+      "from_project": "northwind/catalog/search-indexer",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/catalog/search-indexer",
+      "to_path": "ci/local-rules.yml",
+      "to_ref": "main",
+      "ref_kind": "n/a"
+    },
+    {
+      "id": "e25",
+      "from": "northwind/catalog/search-indexer@main:.gitlab-ci.yml",
+      "kind": "remote",
+      "from_project": "northwind/catalog/search-indexer",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "n/a",
+      "remote_url": "https://example.com/ci/shared.yml"
+    },
+    {
+      "id": "e26",
+      "from": "northwind/catalog/recommend-engine@main:.gitlab-ci.yml",
+      "kind": "project",
+      "from_project": "northwind/catalog/recommend-engine",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/missing.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "broken": true,
+      "error": "404 Not Found"
+    },
+    {
+      "id": "e27",
+      "from": "northwind/catalog/recommend-engine@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/rules-gated.yml",
+      "kind": "project",
+      "from_project": "northwind/catalog/recommend-engine",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/rules-gated.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "rules": "if: $NIGHTLY",
+      "conditional": true
+    },
+    {
+      "id": "e28",
+      "from": "northwind/catalog/recommend-engine@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "trigger",
+      "from_project": "northwind/catalog/recommend-engine",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "consumer_job": "child-pipeline"
+    },
+    {
+      "id": "e29",
+      "from": "northwind/catalog/recommend-engine@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/catalog/recommend-engine",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e3",
+      "from": "northwind/payments/billing-worker@main:.gitlab-ci.yml",
+      "kind": "component",
+      "from_project": "northwind/payments/billing-worker",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "component": "gitlab.example.com/northwind/ci-components/sast@~1.0"
+    },
+    {
+      "id": "e30",
+      "from": "northwind/comms/notify-gateway@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/notify-gateway",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e31",
+      "from": "northwind/comms/notify-gateway@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/notify-gateway",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e32",
+      "from": "northwind/comms/notify-gateway@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/notify-gateway",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e33",
+      "from": "northwind/comms/email-relay@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/email-relay",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e34",
+      "from": "northwind/comms/email-relay@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/email-relay",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e35",
+      "from": "northwind/comms/email-relay@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/email-relay",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e36",
+      "from": "northwind/comms/sms-bridge@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/node-build.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/sms-bridge",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/node-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e37",
+      "from": "northwind/comms/push-dispatcher@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/python-test.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/push-dispatcher",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/python-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e38",
+      "from": "northwind/comms/push-dispatcher@main:.gitlab-ci.yml",
+      "kind": "component",
+      "from_project": "northwind/comms/push-dispatcher",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "component": "gitlab.example.com/northwind/ci-components/sast@~1.0"
+    },
+    {
+      "id": "e39",
+      "from": "northwind/comms/push-dispatcher@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/comms/push-dispatcher",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e4",
+      "from": "northwind/payments/ledger-service@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/deploy-helm.yml",
+      "kind": "project",
+      "from_project": "northwind/payments/ledger-service",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/deploy-helm.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e40",
+      "from": "northwind/identity/auth-service@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/deploy-helm.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/auth-service",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/deploy-helm.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e41",
+      "from": "northwind/identity/auth-service@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@main:templates/sast.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/auth-service",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/sast.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e42",
+      "from": "northwind/identity/session-store@main:.gitlab-ci.yml",
+      "to": "northwind/identity/session-store@main:ci/local-rules.yml",
+      "kind": "local",
+      "from_project": "northwind/identity/session-store",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/identity/session-store",
+      "to_path": "ci/local-rules.yml",
+      "to_ref": "main",
+      "ref_kind": "n/a"
+    },
+    {
+      "id": "e43",
+      "from": "northwind/identity/session-store@main:.gitlab-ci.yml",
+      "kind": "remote",
+      "from_project": "northwind/identity/session-store",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "n/a",
+      "remote_url": "https://example.com/ci/shared.yml"
+    },
+    {
+      "id": "e44",
+      "from": "northwind/identity/identity-ui@main:.gitlab-ci.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/identity-ui",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/missing.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "broken": true,
+      "error": "404 Not Found"
+    },
+    {
+      "id": "e45",
+      "from": "northwind/identity/identity-ui@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/rules-gated.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/identity-ui",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/rules-gated.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "rules": "if: $NIGHTLY",
+      "conditional": true
+    },
+    {
+      "id": "e46",
+      "from": "northwind/identity/identity-ui@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "trigger",
+      "from_project": "northwind/identity/identity-ui",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "consumer_job": "child-pipeline"
+    },
+    {
+      "id": "e47",
+      "from": "northwind/identity/sso-bridge@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/sso-bridge",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e48",
+      "from": "northwind/identity/sso-bridge@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/sso-bridge",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e49",
+      "from": "northwind/identity/sso-bridge@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/sso-bridge",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e5",
+      "from": "northwind/payments/ledger-service@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@main:templates/sast.yml",
+      "kind": "project",
+      "from_project": "northwind/payments/ledger-service",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/sast.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e50",
+      "from": "northwind/identity/sso-bridge@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/identity/sso-bridge",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e51",
+      "from": "northwind/ops/orders-api@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/orders-api",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e52",
+      "from": "northwind/ops/orders-api@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/orders-api",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e53",
+      "from": "northwind/ops/orders-api@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/orders-api",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e54",
+      "from": "northwind/ops/fulfillment@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/node-build.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/fulfillment",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/node-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e55",
+      "from": "northwind/ops/shipping-tracker@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/python-test.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/shipping-tracker",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/python-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e56",
+      "from": "northwind/ops/shipping-tracker@main:.gitlab-ci.yml",
+      "kind": "component",
+      "from_project": "northwind/ops/shipping-tracker",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "component": "gitlab.example.com/northwind/ci-components/sast@~1.0"
+    },
+    {
+      "id": "e57",
+      "from": "northwind/ops/returns-desk@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/deploy-helm.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/returns-desk",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/deploy-helm.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e58",
+      "from": "northwind/ops/returns-desk@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@main:templates/sast.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/returns-desk",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/sast.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e59",
+      "from": "northwind/ops/returns-desk@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/ops/returns-desk",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e6",
+      "from": "northwind/payments/fraud-detector@main:.gitlab-ci.yml",
+      "to": "northwind/payments/fraud-detector@main:ci/local-rules.yml",
+      "kind": "local",
+      "from_project": "northwind/payments/fraud-detector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/payments/fraud-detector",
+      "to_path": "ci/local-rules.yml",
+      "to_ref": "main",
+      "ref_kind": "n/a"
+    },
+    {
+      "id": "e60",
+      "from": "northwind/observability/analytics-etl@main:.gitlab-ci.yml",
+      "to": "northwind/observability/analytics-etl@main:ci/local-rules.yml",
+      "kind": "local",
+      "from_project": "northwind/observability/analytics-etl",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/observability/analytics-etl",
+      "to_path": "ci/local-rules.yml",
+      "to_ref": "main",
+      "ref_kind": "n/a"
+    },
+    {
+      "id": "e61",
+      "from": "northwind/observability/analytics-etl@main:.gitlab-ci.yml",
+      "kind": "remote",
+      "from_project": "northwind/observability/analytics-etl",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "n/a",
+      "remote_url": "https://example.com/ci/shared.yml"
+    },
+    {
+      "id": "e62",
+      "from": "northwind/observability/metrics-collector@main:.gitlab-ci.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/metrics-collector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/missing.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "broken": true,
+      "error": "404 Not Found"
+    },
+    {
+      "id": "e63",
+      "from": "northwind/observability/metrics-collector@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/rules-gated.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/metrics-collector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/rules-gated.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "rules": "if: $NIGHTLY",
+      "conditional": true
+    },
+    {
+      "id": "e64",
+      "from": "northwind/observability/metrics-collector@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "trigger",
+      "from_project": "northwind/observability/metrics-collector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "consumer_job": "child-pipeline"
+    },
+    {
+      "id": "e65",
+      "from": "northwind/observability/log-shipper@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/log-shipper",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e66",
+      "from": "northwind/observability/log-shipper@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/log-shipper",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e67",
+      "from": "northwind/observability/log-shipper@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/log-shipper",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e68",
+      "from": "northwind/observability/trace-collector@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/trace-collector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e69",
+      "from": "northwind/observability/trace-collector@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/trace-collector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e7",
+      "from": "northwind/payments/fraud-detector@main:.gitlab-ci.yml",
+      "kind": "remote",
+      "from_project": "northwind/payments/fraud-detector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "n/a",
+      "remote_url": "https://example.com/ci/shared.yml"
+    },
+    {
+      "id": "e70",
+      "from": "northwind/observability/trace-collector@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/trace-collector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e71",
+      "from": "northwind/observability/trace-collector@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/observability/trace-collector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e72",
+      "from": "northwind/clients/mobile-android@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/node-build.yml",
+      "kind": "project",
+      "from_project": "northwind/clients/mobile-android",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/node-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e73",
+      "from": "northwind/clients/mobile-ios@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/python-test.yml",
+      "kind": "project",
+      "from_project": "northwind/clients/mobile-ios",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/python-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e74",
+      "from": "northwind/clients/mobile-ios@main:.gitlab-ci.yml",
+      "kind": "component",
+      "from_project": "northwind/clients/mobile-ios",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "component": "gitlab.example.com/northwind/ci-components/sast@~1.0"
+    },
+    {
+      "id": "e75",
+      "from": "northwind/clients/partner-sdk@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/deploy-helm.yml",
+      "kind": "project",
+      "from_project": "northwind/clients/partner-sdk",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/deploy-helm.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e76",
+      "from": "northwind/clients/partner-sdk@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@main:templates/sast.yml",
+      "kind": "project",
+      "from_project": "northwind/clients/partner-sdk",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/sast.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e77",
+      "from": "northwind/clients/cli-tools@main:.gitlab-ci.yml",
+      "to": "northwind/clients/cli-tools@main:ci/local-rules.yml",
+      "kind": "local",
+      "from_project": "northwind/clients/cli-tools",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/clients/cli-tools",
+      "to_path": "ci/local-rules.yml",
+      "to_ref": "main",
+      "ref_kind": "n/a"
+    },
+    {
+      "id": "e78",
+      "from": "northwind/clients/cli-tools@main:.gitlab-ci.yml",
+      "kind": "remote",
+      "from_project": "northwind/clients/cli-tools",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "n/a",
+      "remote_url": "https://example.com/ci/shared.yml"
+    },
+    {
+      "id": "e79",
+      "from": "northwind/clients/cli-tools@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/clients/cli-tools",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e8",
+      "from": "northwind/payments/fraud-detector@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/payments/fraud-detector",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e80",
+      "from": "northwind/platform/infra-terraform@main:.gitlab-ci.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/infra-terraform",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/missing.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "broken": true,
+      "error": "404 Not Found"
+    },
+    {
+      "id": "e81",
+      "from": "northwind/platform/infra-terraform@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/rules-gated.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/infra-terraform",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/rules-gated.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "rules": "if: $NIGHTLY",
+      "conditional": true
+    },
+    {
+      "id": "e82",
+      "from": "northwind/platform/infra-terraform@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "trigger",
+      "from_project": "northwind/platform/infra-terraform",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "consumer_job": "child-pipeline"
+    },
+    {
+      "id": "e83",
+      "from": "northwind/platform/helm-charts@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.2.0:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/helm-charts",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "v1.2.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e84",
+      "from": "northwind/platform/helm-charts@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/helm-charts",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e85",
+      "from": "northwind/platform/helm-charts@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/helm-charts",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e86",
+      "from": "northwind/platform/runbooks@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/go-test.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/runbooks",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e87",
+      "from": "northwind/platform/runbooks@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/runbooks",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e88",
+      "from": "northwind/platform/runbooks@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/docker-build.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/runbooks",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/docker-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e89",
+      "from": "northwind/platform/chaos-labs@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/node-build.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/chaos-labs",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/node-build.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e9",
+      "from": "northwind/storefront/checkout-web@main:.gitlab-ci.yml",
+      "kind": "project",
+      "from_project": "northwind/storefront/checkout-web",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/missing.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "broken": true,
+      "error": "404 Not Found"
+    },
+    {
+      "id": "e90",
+      "from": "northwind/platform/chaos-labs@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@v2.0.0:templates/secret-detection.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/chaos-labs",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/secret-detection.yml",
+      "to_ref": "v2.0.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e91",
+      "from": "northwind/platform/data-lake@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@v1.4.0:templates/python-test.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/data-lake",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/python-test.yml",
+      "to_ref": "v1.4.0",
+      "ref_kind": "tag",
+      "pinned": true
+    },
+    {
+      "id": "e92",
+      "from": "northwind/platform/data-lake@main:.gitlab-ci.yml",
+      "kind": "component",
+      "from_project": "northwind/platform/data-lake",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "branch",
+      "moving": true,
+      "component": "gitlab.example.com/northwind/ci-components/sast@~1.0"
+    },
+    {
+      "id": "e93",
+      "from": "northwind/platform/feature-flags@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/deploy-helm.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/feature-flags",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/deploy-helm.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e94",
+      "from": "northwind/platform/feature-flags@main:.gitlab-ci.yml",
+      "to": "northwind/security-ci@main:templates/sast.yml",
+      "kind": "project",
+      "from_project": "northwind/platform/feature-flags",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/security-ci",
+      "to_path": "templates/sast.yml",
+      "to_ref": "main",
+      "ref_kind": "branch",
+      "moving": true
+    },
+    {
+      "id": "e95",
+      "from": "northwind/platform/ab-platform@main:.gitlab-ci.yml",
+      "to": "northwind/platform/ab-platform@main:ci/local-rules.yml",
+      "kind": "local",
+      "from_project": "northwind/platform/ab-platform",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/platform/ab-platform",
+      "to_path": "ci/local-rules.yml",
+      "to_ref": "main",
+      "ref_kind": "n/a"
+    },
+    {
+      "id": "e96",
+      "from": "northwind/platform/ab-platform@main:.gitlab-ci.yml",
+      "kind": "remote",
+      "from_project": "northwind/platform/ab-platform",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "ref_kind": "n/a",
+      "remote_url": "https://example.com/ci/shared.yml"
+    },
+    {
+      "id": "e97",
+      "from": "northwind/ci-templates@main:.gitlab-ci.yml",
+      "to": "northwind/ci-templates@main:templates/go-lint.yml",
+      "kind": "local",
+      "from_project": "northwind/ci-templates",
+      "from_path": ".gitlab-ci.yml",
+      "from_ref": "main",
+      "to_project": "northwind/ci-templates",
+      "to_path": "templates/go-lint.yml",
+      "to_ref": "main",
+      "ref_kind": "n/a"
+    }
+  ],
+  "warnings": [
+    "demo snapshot: invented names only (northwind/*)"
+  ]
+}

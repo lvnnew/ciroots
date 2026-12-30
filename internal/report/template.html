@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CIROOTS</title>
+<style>
+:root {
+  --bg: #f3f5f2; --bg-card: #fffef9; --bg-hover: #e7ece6;
+  --text: #1c2420; --muted: #5c6b63; --border: #cfd8d2;
+  --accent: #0f766e; --accent-2: #115e59; --danger: #b91c1c;
+  --warn: #b45309; --ok: #047857; --on-pill: #fff;
+  --font: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  --sans: "IBM Plex Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+[data-theme="dark"] {
+  --bg: #101614; --bg-card: #18201c; --bg-hover: #24302a;
+  --text: #e8f0ea; --muted: #8fa398; --border: #2c3a33;
+  --accent: #2dd4bf; --accent-2: #5eead4; --danger: #f87171;
+  --warn: #fbbf24; --ok: #34d399;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+header {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--bg-card);
+  position: sticky; top: 0; z-index: 10;
+}
+.brand { font-family: var(--font); font-weight: 700; font-size: 22px; letter-spacing: .02em; color: var(--accent-2); }
+.brand span { font-family: var(--sans); color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 10px; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav button {
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit;
+}
+nav button.active, nav button:hover { background: var(--bg-hover); color: var(--text); }
+nav button.active { border-color: var(--border); }
+.spacer { flex: 1; }
+#search {
+  min-width: 220px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit;
+}
+#themeBtn { border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card .n { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; font-family: var(--font); }
+.card .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+.panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.panel h2 { margin: 0 0 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.view { display: none; }
+.view.active { display: block; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--on-pill); }
+.pill.critical, .pill.high { background: var(--danger); }
+.pill.medium { background: var(--warn); color: #111; }
+.pill.low, .pill.info { background: var(--accent); }
+#graphWrap { height: min(70vh, 640px); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); position: relative; }
+#graphSvg { width: 100%; height: 100%; }
+.node circle { stroke: var(--border); stroke-width: 1.5; cursor: pointer; }
+.node text { font-size: 10px; fill: var(--text); pointer-events: none; font-family: var(--sans); }
+.link { stroke: var(--muted); stroke-opacity: .4; fill: none; }
+.link.moving { stroke: var(--warn); }
+.link.pinned { stroke: var(--ok); }
+.link.broken { stroke: var(--danger); stroke-dasharray: 4 3; }
+.tooltip {
+  position: absolute; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 10px; font-size: 12px; pointer-events: none; display: none; max-width: 340px; z-index: 5;
+  box-shadow: 0 6px 20px rgba(0,0,0,.12);
+}
+footer { padding: 28px 20px; color: var(--muted); font-size: 12px; text-align: center; }
+.empty { padding: 24px; color: var(--muted); text-align: center; }
+@media (max-width: 640px) { header { padding: 10px 12px; } main { padding: 12px; } #search { width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">CIROOTS <span id="subtitle"></span></div>
+  <nav id="nav">
+    <button data-view="overview" class="active">Overview</button>
+    <button data-view="graph">Graph</button>
+    <button data-view="templates">Templates</button>
+    <button data-view="projects">Projects</button>
+    <button data-view="audit">Audit</button>
+  </nav>
+  <div class="spacer"></div>
+  <input id="search" type="search" placeholder="Search projects, files, templates…" />
+  <button id="themeBtn" type="button" title="Toggle theme">Theme</button>
+</header>
+<main>
+  <section id="view-overview" class="view active">
+    <div class="cards" id="cards"></div>
+    <div class="panel"><h2>Top shared templates</h2><div id="topTemplates"></div></div>
+    <div class="panel"><h2>Audit highlights</h2><div id="topFindings"></div></div>
+  </section>
+  <section id="view-graph" class="view">
+    <div class="panel">
+      <h2>Include graph <span id="graphHint" style="color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0"></span></h2>
+      <div id="graphWrap"><svg id="graphSvg"></svg><div class="tooltip" id="tip"></div></div>
+    </div>
+  </section>
+  <section id="view-templates" class="view"><div class="panel"><h2>Templates</h2><div id="templatesTable"></div></div></section>
+  <section id="view-projects" class="view"><div class="panel"><h2>Projects</h2><div id="projectsTable"></div></div></section>
+  <section id="view-audit" class="view"><div class="panel"><h2>Audit findings</h2><div id="auditTable"></div></div></section>
+</main>
+<footer>ciroots · Not affiliated with GitLab · All data stays in this file</footer>
+<script>
+const DATA = __CIROOTS_DATA__;
+(function () {
+  const root = document.documentElement;
+  const saved = localStorage.getItem("ciroots-theme");
+  if (saved) root.setAttribute("data-theme", saved);
+  else if (matchMedia("(prefers-color-scheme: dark)").matches) root.setAttribute("data-theme", "dark");
+  document.getElementById("themeBtn").onclick = () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    localStorage.setItem("ciroots-theme", next);
+    drawGraph();
+  };
+  document.getElementById("subtitle").textContent =
+    (DATA.group_path || DATA.source || "") + (DATA.tool_version ? " · " + DATA.tool_version : "");
+
+  const q = () => (document.getElementById("search").value || "").trim().toLowerCase();
+  const match = (...xs) => !q() || xs.some(s => String(s || "").toLowerCase().includes(q()));
+  function showView(name) {
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+    document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+    history.replaceState(null, "", "#" + name);
+    if (name === "graph") drawGraph();
+  }
+  document.getElementById("nav").onclick = (e) => {
+    const b = e.target.closest("button[data-view]");
+    if (b) showView(b.dataset.view);
+  };
+  const hash = (location.hash || "#overview").slice(1);
+  if (["overview","graph","templates","projects","audit"].includes(hash)) showView(hash);
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  const pill = sev => `<span class="pill ${esc(sev)}">${esc(sev)}</span>`;
+  function table(headers, rows, empty) {
+    if (!rows.length) return `<div class="empty">${empty || "No rows"}</div>`;
+    let h = "<table><thead><tr>" + headers.map(x => `<th>${x}</th>`).join("") + "</tr></thead><tbody>";
+    for (const r of rows) h += "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>";
+    return h + "</tbody></table>";
+  }
+  function templates() { return DATA.templates || DATA.template_stats || []; }
+  function findings() {
+    return (DATA.findings || []).map(f => ({
+      severity: f.severity || f.Severity, rule: f.rule || f.Rule,
+      project: f.project || f.Project, file: f.file || f.File,
+      message: f.message || f.Message
+    }));
+  }
+  function projects() {
+    return (DATA.projects || []).map(p => ({
+      path: p.path || (p.Path || ""), name: p.name || p.Name || "",
+      out: p.includes != null ? p.includes : (p.out_edges || 0),
+      inn: p.used_by != null ? p.used_by : (p.in_edges || 0),
+      archived: p.archived || p.Archived
+    }));
+  }
+  function edges() {
+    return (DATA.edges || []).map(e => ({
+      from_project: e.from_project || e.FromProject, to_project: e.to_project || e.ToProject,
+      to_path: e.to_path || e.ToPath, from: e.from || e.FromKey, to: e.to || e.ToKey,
+      component: e.component || e.Component, remote_url: e.remote_url || e.RemoteURL,
+      kind: e.kind || e.Kind, moving: e.moving || e.Moving, pinned: e.pinned || e.Pinned,
+      broken: e.broken || e.Broken, id: e.id || e.ID
+    }));
+  }
+
+  function renderCards() {
+    const items = [
+      ["Projects", DATA.project_count], ["Files", DATA.file_count], ["Edges", DATA.edge_count],
+      ["Findings", DATA.finding_count], ["Moving", DATA.moving_includes],
+      ["Pinned", DATA.pinned_includes], ["Broken", DATA.broken_includes],
+    ];
+    document.getElementById("cards").innerHTML = items.map(([l,n]) =>
+      `<div class="card"><div class="n">${n||0}</div><div class="l">${l}</div></div>`).join("");
+  }
+  function renderOverview() {
+    const stats = templates().slice().sort((a,b) => (b.uses||b.consumers||0) - (a.uses||a.consumers||0))
+      .filter(t => match(t.project, t.path, t.label, t.id)).slice(0, 12);
+    document.getElementById("topTemplates").innerHTML = table(
+      ["Template", "Uses", "Consumers", "Refs"],
+      stats.map(t => {
+        const label = t.label || ((t.project||"") + ":" + (t.path||""));
+        const cons = Array.isArray(t.consumers) ? t.consumers.length : (t.consumers || 0);
+        const refs = Array.isArray(t.refs)
+          ? t.refs.map(r => (r.ref||r) + "×" + (r.count||1)).join(", ")
+          : Object.entries(t.refs||{}).map(([k,v]) => k+"×"+v).join(", ");
+        return [`<span class="mono">${esc(label)}</span>`, t.uses || cons, cons, `<span class="mono">${esc(refs)}</span>`];
+      }), "No templates");
+    const fs = findings().filter(f => match(f.project, f.rule, f.message)).slice(0, 8);
+    document.getElementById("topFindings").innerHTML = table(
+      ["Sev", "Rule", "Project", "Message"],
+      fs.map(f => [pill(f.severity), esc(f.rule), `<span class="mono">${esc(f.project||"")}</span>`, esc(f.message)]),
+      "No findings");
+  }
+  function renderTemplates() {
+    const stats = templates().slice().sort((a,b) => (b.uses||0) - (a.uses||0))
+      .filter(t => match(t.project, t.path, t.label, t.id));
+    document.getElementById("templatesTable").innerHTML = table(
+      ["Template", "Uses", "Consumers", "Moving", "Pinned", "Broken"],
+      stats.slice(0, 500).map(t => {
+        const label = t.label || ((t.project||"") + ":" + (t.path||""));
+        const cons = Array.isArray(t.consumers) ? t.consumers.length : (t.consumers || 0);
+        return [`<span class="mono">${esc(label)}</span>`, t.uses||cons, cons, t.moving||0, t.pinned||0, t.broken||0];
+      }));
+  }
+  function renderProjects() {
+    const rows = projects().filter(p => match(p.path, p.name));
+    document.getElementById("projectsTable").innerHTML = table(
+      ["Path", "Includes out", "Used by", "Archived"],
+      rows.slice(0, 500).map(p => [
+        `<span class="mono">${esc(p.path)}</span>`, p.out, p.inn, p.archived ? "yes" : ""
+      ]));
+  }
+  function renderAudit() {
+    const rows = findings().filter(f => match(f.project, f.rule, f.message, f.file));
+    document.getElementById("auditTable").innerHTML = table(
+      ["Sev", "Rule", "Project", "File", "Message"],
+      rows.slice(0, 500).map(f => [
+        pill(f.severity), esc(f.rule), `<span class="mono">${esc(f.project||"")}</span>`,
+        `<span class="mono">${esc(f.file||"")}</span>`, esc(f.message)
+      ]));
+  }
+
+  function drawGraph() {
+    const svg = document.getElementById("graphSvg");
+    const tip = document.getElementById("tip");
+    const wrap = document.getElementById("graphWrap");
+    const W = wrap.clientWidth || 800, H = wrap.clientHeight || 500;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    let ed = edges();
+    const query = q();
+    if (query) {
+      ed = ed.filter(e => [e.from_project, e.to_project, e.to_path, e.from, e.to, e.component]
+        .some(x => String(x||"").toLowerCase().includes(query)));
+    }
+    const MAX_E = 250;
+    document.getElementById("graphHint").textContent =
+      ed.length > MAX_E ? `(showing ${MAX_E}/${ed.length} — refine search)` : `(${ed.length} edges)`;
+    ed = ed.slice(0, MAX_E);
+    const nodeMap = new Map();
+    const ensure = (id, label, kind) => {
+      if (!id) return null;
+      if (!nodeMap.has(id)) nodeMap.set(id, {id, label: label||id, kind: kind||"file",
+        x: W/2+(Math.random()-.5)*W*.4, y: H/2+(Math.random()-.5)*H*.4, vx:0, vy:0});
+      return nodeMap.get(id);
+    };
+    const links = [];
+    for (const e of ed) {
+      const a = ensure(e.from_project || e.from, e.from_project || e.from, "project");
+      const bLabel = e.to_project ? (e.to_project + ":" + (e.to_path||"")) : (e.component || e.remote_url || e.to || "ext");
+      const bId = e.to_project ? ("tmpl:"+e.to_project+":"+(e.to_path||"")) : ("ext:"+(e.component||e.remote_url||e.id));
+      const b = ensure(bId, bLabel, e.to_project ? "template" : "external");
+      if (a && b) links.push({source:a, target:b, moving:e.moving, pinned:e.pinned, broken:e.broken});
+    }
+    const nodes = [...nodeMap.values()];
+    if (!nodes.length) {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".5">No edges match</text>`;
+      return;
+    }
+    for (let iter=0; iter<80; iter++) {
+      for (let i=0;i<nodes.length;i++) for (let j=i+1;j<nodes.length;j++) {
+        let dx=nodes[i].x-nodes[j].x, dy=nodes[i].y-nodes[j].y, d2=dx*dx+dy*dy||1, f=800/d2;
+        dx*=f; dy*=f; nodes[i].vx+=dx; nodes[i].vy+=dy; nodes[j].vx-=dx; nodes[j].vy-=dy;
+      }
+      for (const l of links) {
+        let dx=l.target.x-l.source.x, dy=l.target.y-l.source.y, d=Math.sqrt(dx*dx+dy*dy)||1, f=(d-120)*.02;
+        dx=dx/d*f; dy=dy/d*f; l.source.vx+=dx; l.source.vy+=dy; l.target.vx-=dx; l.target.vy-=dy;
+      }
+      for (const n of nodes) {
+        n.vx+=(W/2-n.x)*.005; n.vy+=(H/2-n.y)*.005; n.vx*=.85; n.vy*=.85;
+        n.x=Math.max(30,Math.min(W-30,n.x+n.vx)); n.y=Math.max(30,Math.min(H-30,n.y+n.vy));
+      }
+    }
+    let html="";
+    for (const l of links) {
+      let cls="link"; if (l.broken) cls+=" broken"; else if (l.pinned) cls+=" pinned"; else if (l.moving) cls+=" moving";
+      html+=`<line class="${cls}" x1="${l.source.x}" y1="${l.source.y}" x2="${l.target.x}" y2="${l.target.y}"/>`;
+    }
+    for (const n of nodes) {
+      const fill = n.kind==="template"?"var(--accent)":n.kind==="external"?"var(--warn)":"var(--accent-2)";
+      const label = n.label.length>28?n.label.slice(0,27)+"…":n.label;
+      html+=`<g class="node" data-label="${esc(n.label)}"><circle cx="${n.x}" cy="${n.y}" r="7" fill="${fill}"/><text x="${n.x+10}" y="${n.y+3}">${esc(label)}</text></g>`;
+    }
+    svg.innerHTML=html;
+    svg.querySelectorAll(".node").forEach(g => {
+      g.onmouseenter = () => { tip.style.display="block"; tip.textContent=g.getAttribute("data-label"); };
+      g.onmousemove = (ev) => {
+        const r=wrap.getBoundingClientRect();
+        tip.style.left=(ev.clientX-r.left+12)+"px"; tip.style.top=(ev.clientY-r.top+12)+"px";
+      };
+      g.onmouseleave = () => { tip.style.display="none"; };
+      g.onclick = () => { document.getElementById("search").value=g.getAttribute("data-label").split(":")[0]; refresh(); };
+    });
+  }
+
+  function refresh() {
+    renderCards(); renderOverview(); renderTemplates(); renderProjects(); renderAudit();
+    if (document.getElementById("view-graph").classList.contains("active")) drawGraph();
+  }
+  document.getElementById("search").addEventListener("input", refresh);
+  window.addEventListener("resize", () => {
+    if (document.getElementById("view-graph").classList.contains("active")) drawGraph();
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

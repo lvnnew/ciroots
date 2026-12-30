@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - name: go test
+        run: go test ./...
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.64.8
+
+      - name: build windows/amd64
+        run: |
+          mkdir -p dist
+          GOOS=windows GOARCH=amd64 go build -o dist/ciroots-windows-amd64.exe ./cmd/ciroots
+
+      - name: upload windows/amd64 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ciroots-windows-amd64
+          path: dist/ciroots-windows-amd64.exe
+          if-no-files-found: error
+
+      - name: smoke demo + report
+        run: |
+          go build -o bin/ciroots ./cmd/ciroots
+          ./bin/ciroots demo --report /tmp/ciroots-report.html
+          test -s /tmp/ciroots-report.html

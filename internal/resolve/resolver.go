@@ -1,0 +1,480 @@
+package resolve
+
+import (
+	"context"
+	"fmt"
+	"path"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/bmatcuk/doublestar/v4"
+
+	"github.com/lvnnew/ciroots/internal/snapshot"
+	"github.com/lvnnew/ciroots/internal/version"
+)
+
+const (
+	MaxIncludeDepth = 100 // GitLab soft limit neighborhood
+	MaxFilesPerScan = 50000
+	DefaultCIPath   = ".gitlab-ci.yml"
+)
+
+// FileFetcher loads CI file bytes.
+type FileFetcher interface {
+	Fetch(ctx context.Context, project, filePath, ref string) (content []byte, sha string, err error)
+	ListGlob(ctx context.Context, project, ref, pattern string) ([]string, error)
+	RefKind(ctx context.Context, project, ref string) (kind, sha string, err error)
+}
+
+// Options controls resolution.
+type Options struct {
+	FetchRemotes bool
+	KnownVars    map[string]string // safe known expansions (CI_SERVER_FQDN, etc.) — never secrets
+	Concurrency  int
+	OnProgress   func(msg string)
+}
+
+// Engine builds a snapshot graph from root projects.
+type Engine struct {
+	Fetcher FileFetcher
+	Opts    Options
+
+	mu        sync.Mutex
+	files     map[string]*snapshot.File
+	edges     []snapshot.Edge
+	warnings  []string
+	edgeSeq   int64
+	visiting  map[string]int // key -> depth when entered (cycle detect)
+	fileCount int
+}
+
+func NewEngine(f FileFetcher, opts Options) *Engine {
+	if opts.Concurrency <= 0 {
+		opts.Concurrency = 8
+	}
+	if opts.KnownVars == nil {
+		opts.KnownVars = map[string]string{}
+	}
+	return &Engine{
+		Fetcher:  f,
+		Opts:     opts,
+		files:    map[string]*snapshot.File{},
+		visiting: map[string]int{},
+	}
+}
+
+// ResolveProject walks includes starting at the project's CI config.
+func (e *Engine) ResolveProject(ctx context.Context, proj snapshot.Project) error {
+	ciPath := proj.CIConfigPath
+	if ciPath == "" {
+		ciPath = DefaultCIPath
+	}
+	ref := proj.DefaultBranch
+	if ref == "" {
+		ref = "HEAD"
+	}
+	return e.resolveFile(ctx, proj.Path, ciPath, ref, 0, "")
+}
+
+func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string, depth int, fromKey string) error {
+	if depth > MaxIncludeDepth {
+		e.warn(fmt.Sprintf("include depth exceeded (%d) at %s:%s", MaxIncludeDepth, project, filePath))
+		return nil
+	}
+	key := snapshot.FileKey(project, ref, filePath)
+
+	e.mu.Lock()
+	if e.fileCount >= MaxFilesPerScan {
+		e.mu.Unlock()
+		e.warn("file limit reached; stopping further include resolution")
+		return nil
+	}
+	if d, loop := e.visiting[key]; loop {
+		e.mu.Unlock()
+		e.warn(fmt.Sprintf("include cycle detected at %s (entered depth %d)", key, d))
+		return nil
+	}
+	if _, exists := e.files[key]; exists {
+		e.mu.Unlock()
+		return nil
+	}
+	e.visiting[key] = depth
+	e.fileCount++
+	e.mu.Unlock()
+
+	defer func() {
+		e.mu.Lock()
+		delete(e.visiting, key)
+		e.mu.Unlock()
+	}()
+
+	if e.Opts.OnProgress != nil {
+		e.Opts.OnProgress(fmt.Sprintf("resolve %s", key))
+	}
+
+	content, sha, err := e.Fetcher.Fetch(ctx, project, filePath, ref)
+	sf := &snapshot.File{
+		Key:         key,
+		ProjectPath: project,
+		Path:        filePath,
+		Ref:         ref,
+		SHA:         sha,
+	}
+	if err != nil {
+		sf.Broken = true
+		sf.Error = err.Error()
+		e.mu.Lock()
+		e.files[key] = sf
+		e.mu.Unlock()
+		return nil
+	}
+
+	kind, _, _ := e.Fetcher.RefKind(ctx, project, ref)
+	sf.RefKind = kind
+
+	parsed, err := ParseCIYAML(content)
+	if err != nil {
+		sf.Broken = true
+		sf.Error = err.Error()
+		e.mu.Lock()
+		e.files[key] = sf
+		e.mu.Unlock()
+		return nil
+	}
+
+	sf.Stages = parsed.Stages
+	sf.HasSpec = parsed.HasSpec
+	sf.InputKeys = parsed.InputKeys
+	for _, j := range parsed.Jobs {
+		sj := snapshot.Job{
+			Name:       j.Name,
+			Hidden:     j.Hidden,
+			Stage:      j.Stage,
+			Extends:    j.Extends,
+			References: j.References,
+			Trigger:    j.Trigger != nil,
+		}
+		sf.Jobs = append(sf.Jobs, sj)
+	}
+
+	e.mu.Lock()
+	e.files[key] = sf
+	e.mu.Unlock()
+
+	// Process includes
+	for _, inc := range parsed.Includes {
+		if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, ""); err != nil {
+			return err
+		}
+	}
+	// trigger:include child pipelines
+	for _, j := range parsed.Jobs {
+		if j.Trigger == nil {
+			continue
+		}
+		for _, inc := range j.Trigger.Include {
+			if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, j.Name); err != nil {
+				return err
+			}
+		}
+	}
+	_ = fromKey
+	return nil
+}
+
+func (e *Engine) handleInclude(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob string) error {
+	edgeKind := inc.Kind
+	if consumerJob != "" && edgeKind != "" {
+		edgeKind = "trigger"
+	}
+
+	switch inc.Kind {
+	case "local":
+		return e.includeLocal(ctx, curProject, curPath, curRef, fromKey, inc, depth, consumerJob, edgeKind)
+	case "project":
+		return e.includeProject(ctx, curProject, curRef, fromKey, inc, depth, consumerJob, edgeKind)
+	case "template":
+		return e.includeTemplate(ctx, curProject, fromKey, inc, depth, consumerJob, edgeKind)
+	case "component":
+		return e.recordComponent(fromKey, curProject, curPath, curRef, inc, depth, consumerJob, edgeKind)
+	case "remote":
+		return e.recordRemote(fromKey, curProject, curPath, curRef, inc, depth, consumerJob, edgeKind)
+	default:
+		e.warn(fmt.Sprintf("unknown include kind from %s: %+v", fromKey, inc))
+		return nil
+	}
+}
+
+func (e *Engine) includeLocal(ctx context.Context, project, curPath, ref, fromKey string, inc Include, depth int, consumerJob, edgeKind string) error {
+	local := inc.Local
+	expanded, unresolved := ExpandKnown(local, e.Opts.KnownVars)
+	targets := []string{}
+	if strings.ContainsAny(expanded, "*?[") && !containsUnresolved(expanded) {
+		files, err := e.Fetcher.ListGlob(ctx, project, ref, expanded)
+		if err != nil {
+			e.addEdge(brokenEdge(fromKey, project, curPath, ref, edgeKind, "local", err.Error(), depth, consumerJob, unresolved))
+			return nil
+		}
+		targets = files
+	} else if !containsUnresolved(expanded) {
+		// GitLab local: paths are relative to the project repository root.
+		// Also accept "./"-prefixed paths relative to the including file.
+		p := expanded
+		if strings.HasPrefix(p, "./") || strings.HasPrefix(p, "../") {
+			base := path.Dir(curPath)
+			p = path.Clean(path.Join(base, p))
+		}
+		p = strings.TrimPrefix(p, "/")
+		targets = []string{p}
+	} else {
+		e.addEdge(snapshot.Edge{
+			FromKey: fromKey, Kind: edgeKind, FromProject: project, FromPath: curPath, FromRef: ref,
+			ToPath: expanded, Unresolved: unresolved, Depth: depth, ConsumerJob: consumerJob,
+			Conditional: inc.Rules,
+		})
+		return nil
+	}
+
+	for _, t := range targets {
+		toKey := snapshot.FileKey(project, ref, t)
+		e.addEdge(snapshot.Edge{
+			FromKey: fromKey, ToKey: toKey, Kind: edgeKind,
+			FromProject: project, FromPath: curPath, FromRef: ref,
+			ToProject: project, ToPath: t, ToRef: ref, RefKind: "n/a",
+			Depth: depth, ConsumerJob: consumerJob, Conditional: inc.Rules,
+			Unresolved: unresolved, InputKeys: inputKeys(inc),
+		})
+		if err := e.resolveFile(ctx, project, t, ref, depth+1, fromKey); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (e *Engine) includeProject(ctx context.Context, curProject, curRef, fromKey string, inc Include, depth int, consumerJob, edgeKind string) error {
+	proj, u1 := ExpandKnown(inc.Project, e.Opts.KnownVars)
+	ref := inc.Ref
+	var u2 []string
+	if ref != "" {
+		ref, u2 = ExpandKnown(ref, e.Opts.KnownVars)
+	}
+	unresolved := append(u1, u2...)
+	files := inc.File
+	if len(files) == 0 {
+		files = []string{DefaultCIPath}
+	}
+
+	pinned, moving := false, false
+	refKind := "unresolved"
+	if ref == "" {
+		moving = true
+		refKind = "branch"
+		ref = "HEAD" // will be clarified if we know default branch later
+	} else if containsUnresolved(ref) || containsUnresolved(proj) {
+		refKind = "unresolved"
+	} else {
+		k, _, err := e.Fetcher.RefKind(ctx, proj, ref)
+		if err == nil && k != "" {
+			refKind = k
+		}
+		switch refKind {
+		case "tag", "sha":
+			pinned = true
+		case "branch":
+			moving = true
+		default:
+			if looksSHA(ref) {
+				pinned, refKind = true, "sha"
+			} else {
+				moving, refKind = true, "branch"
+			}
+		}
+	}
+
+	for _, f := range files {
+		fp, uf := ExpandKnown(f, e.Opts.KnownVars)
+		unres := append(unresolved, uf...)
+		if containsUnresolved(proj) || containsUnresolved(fp) || containsUnresolved(ref) {
+			e.addEdge(snapshot.Edge{
+				FromKey: fromKey, Kind: edgeKind, FromProject: curProject, FromRef: curRef,
+				ToProject: proj, ToPath: fp, ToRef: ref, RefKind: refKind,
+				Pinned: pinned, Moving: moving, Unresolved: unres, Depth: depth,
+				ConsumerJob: consumerJob, Conditional: inc.Rules, InputKeys: inputKeys(inc),
+			})
+			continue
+		}
+		toKey := snapshot.FileKey(proj, ref, fp)
+		e.addEdge(snapshot.Edge{
+			FromKey: fromKey, ToKey: toKey, Kind: edgeKind,
+			FromProject: curProject, FromRef: curRef,
+			ToProject: proj, ToPath: fp, ToRef: ref, RefKind: refKind,
+			Pinned: pinned, Moving: moving, Depth: depth,
+			ConsumerJob: consumerJob, Conditional: inc.Rules, InputKeys: inputKeys(inc),
+			Unresolved: unres,
+		})
+		if err := e.resolveFile(ctx, proj, fp, ref, depth+1, fromKey); err != nil {
+			return err
+		}
+	}
+	_ = curRef
+	return nil
+}
+
+func (e *Engine) includeTemplate(ctx context.Context, curProject, fromKey string, inc Include, depth int, consumerJob, edgeKind string) error {
+	// GitLab templates live in gitlab-org/gitlab under lib/gitlab/ci/templates/
+	tmpl, unresolved := ExpandKnown(inc.Template, e.Opts.KnownVars)
+	project := "gitlab-org/gitlab"
+	filePath := "lib/gitlab/ci/templates/" + strings.TrimPrefix(tmpl, "/")
+	ref := "master"
+	toKey := snapshot.FileKey(project, ref, filePath)
+	e.addEdge(snapshot.Edge{
+		FromKey: fromKey, ToKey: toKey, Kind: edgeKind,
+		FromProject: curProject, ToProject: project, ToPath: filePath, ToRef: ref,
+		RefKind: "branch", Moving: true, Depth: depth, ConsumerJob: consumerJob,
+		Conditional: inc.Rules, Unresolved: unresolved, Extra: map[string]string{"template": tmpl},
+	})
+	return e.resolveFile(ctx, project, filePath, ref, depth+1, fromKey)
+}
+
+func (e *Engine) recordComponent(fromKey, curProject, curPath, curRef string, inc Include, depth int, consumerJob, edgeKind string) error {
+	comp, unresolved := ExpandKnown(inc.Component, e.Opts.KnownVars)
+	// component form: gitlab.com/group/project/name@~1.0 or @v1.0.0
+	e.addEdge(snapshot.Edge{
+		FromKey: fromKey, Kind: edgeKind, FromProject: curProject, FromPath: curPath, FromRef: curRef,
+		Component: comp, Depth: depth, ConsumerJob: consumerJob, Conditional: inc.Rules,
+		Unresolved: unresolved, InputKeys: inputKeys(inc),
+		RefKind: componentRefKind(comp), Pinned: componentPinned(comp), Moving: !componentPinned(comp),
+	})
+	return nil
+}
+
+func (e *Engine) recordRemote(fromKey, curProject, curPath, curRef string, inc Include, depth int, consumerJob, edgeKind string) error {
+	remote, unresolved := ExpandKnown(inc.Remote, e.Opts.KnownVars)
+	edge := snapshot.Edge{
+		FromKey: fromKey, Kind: edgeKind, FromProject: curProject, FromPath: curPath, FromRef: curRef,
+		RemoteURL: remote, Depth: depth, ConsumerJob: consumerJob, Conditional: inc.Rules,
+		Unresolved: unresolved, RefKind: "n/a",
+	}
+	if e.Opts.FetchRemotes && remote != "" && !containsUnresolved(remote) {
+		// still not fetching arbitrary URLs by default — only when explicitly enabled
+		edge.Extra = map[string]string{"fetch": "requested"}
+	}
+	e.addEdge(edge)
+	return nil
+}
+
+func (e *Engine) addEdge(edge snapshot.Edge) {
+	id := atomic.AddInt64(&e.edgeSeq, 1)
+	edge.ID = fmt.Sprintf("e%d", id)
+	if edge.Kind == "" {
+		edge.Kind = "project"
+	}
+	e.mu.Lock()
+	e.edges = append(e.edges, edge)
+	e.mu.Unlock()
+}
+
+func (e *Engine) warn(msg string) {
+	e.mu.Lock()
+	e.warnings = append(e.warnings, msg)
+	e.mu.Unlock()
+}
+
+// Snapshot assembles the resolved graph (caller supplies projects meta).
+func (e *Engine) Snapshot(projects []snapshot.Project, source, baseURL, group string) *snapshot.Snapshot {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	files := make([]snapshot.File, 0, len(e.files))
+	for _, f := range e.files {
+		files = append(files, *f)
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].Key < files[j].Key })
+	edges := append([]snapshot.Edge(nil), e.edges...)
+	s := &snapshot.Snapshot{
+		Version: snapshot.SchemaVersion,
+		Meta: snapshot.Meta{
+			Source:      source,
+			BaseURL:     baseURL,
+			GroupPath:   group,
+			ToolVersion: version.Version,
+		},
+		Projects: projects,
+		Files:    files,
+		Edges:    edges,
+		Warnings: append([]string(nil), e.warnings...),
+	}
+	s.Finalize()
+	return s
+}
+
+func brokenEdge(fromKey, project, path, ref, kind, local, err string, depth int, job string, unresolved []string) snapshot.Edge {
+	return snapshot.Edge{
+		FromKey: fromKey, Kind: kind, FromProject: project, FromPath: path, FromRef: ref,
+		ToPath: local, Broken: true, Error: err, Depth: depth, ConsumerJob: job, Unresolved: unresolved,
+	}
+}
+
+func inputKeys(inc Include) []string {
+	if len(inc.Inputs) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(inc.Inputs))
+	for k := range inc.Inputs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func containsUnresolved(s string) bool {
+	return strings.Contains(s, "$")
+}
+
+func looksSHA(s string) bool {
+	if len(s) < 7 || len(s) > 40 {
+		return false
+	}
+	for _, c := range s {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func componentRefKind(comp string) string {
+	_, ver, ok := strings.Cut(comp, "@")
+	if !ok || ver == "" {
+		return "unresolved"
+	}
+	if strings.HasPrefix(ver, "~") {
+		return "branch"
+	}
+	if looksSHA(ver) {
+		return "sha"
+	}
+	if strings.HasPrefix(ver, "v") || strings.Contains(ver, ".") {
+		return "tag"
+	}
+	return "branch"
+}
+
+func componentPinned(comp string) bool {
+	k := componentRefKind(comp)
+	return k == "tag" || k == "sha"
+}
+
+// GlobMatch filters paths by doublestar pattern.
+func GlobMatch(pattern string, paths []string) []string {
+	var out []string
+	pattern = strings.TrimPrefix(pattern, "/")
+	for _, p := range paths {
+		ok, err := doublestar.Match(pattern, p)
+		if err == nil && ok {
+			out = append(out, p)
+		}
+	}
+	return out
+}
