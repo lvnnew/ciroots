@@ -1,0 +1,3 @@
+# host project own CI
+host-ok:
+  script: ["echo host"]

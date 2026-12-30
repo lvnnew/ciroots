@@ -1,0 +1,4 @@
+.child:
+  image: alpine:3.20
+  script:
+    - echo child

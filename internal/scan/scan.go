@@ -21,6 +21,8 @@ import (
 // ExitPartial is the process exit code when a partial snapshot was written.
 const ExitPartial = 3
 
+var errListingTimeout = errors.New("scan timed out while listing projects (increase --timeout or narrow --group/--project)")
+
 type Options struct {
 	BaseURL         string
 	Token           string
@@ -80,19 +82,13 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 		opts.Progress(fmt.Sprintf("listing projects in group %s…", opts.Group))
 		glProjects, err = client.ListGroupProjects(ctx, opts.Group, opts.IncludeArchived)
 		if err != nil {
-			if gitlab.IsRateLimited(err) {
-				return nil, listingRateLimitErr(err)
-			}
-			return nil, fmt.Errorf("list group projects: %w", err)
+			return nil, listingErr(ctx, "list group projects", err)
 		}
 	case len(opts.Projects) > 0:
 		for _, p := range opts.Projects {
 			gp, err := client.GetProject(ctx, p)
 			if err != nil {
-				if gitlab.IsRateLimited(err) {
-					return nil, listingRateLimitErr(err)
-				}
-				return nil, fmt.Errorf("get project %s: %w", p, err)
+				return nil, listingErr(ctx, "get project "+p, err)
 			}
 			if gp.CIConfigPath == "" {
 				if recovered := recoverCIConfigPath(ctx, client, gp.PathWithNamespace); recovered != "" {
@@ -216,6 +212,18 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 		markIncompleteFiles(snap, reason)
 	}
 	return snap, nil
+}
+
+// listingErr explains failures that leave no project list, so no partial snapshot.
+func listingErr(ctx context.Context, op string, err error) error {
+	switch {
+	case gitlab.IsRateLimited(err):
+		return listingRateLimitErr(err)
+	// Only the scan deadline counts; a single slow request also reports DeadlineExceeded.
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return errListingTimeout
+	}
+	return fmt.Errorf("%s: %w", op, err)
 }
 
 func listingRateLimitErr(err error) error {

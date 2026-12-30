@@ -15,10 +15,15 @@ ciroots audit -s snapshot.json --format json
 | Rule | Severity | Meaning |
 |------|----------|---------|
 | `broken-include` | high | Missing/unreadable include target |
+| `empty-glob` | high | `local:` glob matched no files |
 | `unpinned-include` | medium | Project/component include on a moving branch |
+| `no-access` | medium | CI file returned HTTP 403 |
 | `version-spread` | medium | Same template included at multiple refs |
 | `outdated-ref` | low | Multiple tags in use for one template |
 | `unused-template-file` | low | Template-looking file with no consumers |
 | `unused-hidden-job` | info | Hidden job never `extends` / `!reference`d |
+| `no-ci` | info | Project has no CI config |
+
+"Unused" means unused within the snapshot: projects the scan could not read are not counted.
 
 `--fail-on critical|high|medium|low|info` fails the process (exit 2) when any finding meets the threshold.

@@ -94,7 +94,8 @@ func unpinnedIncludes(snap *snapshot.Snapshot) []Finding {
 		}
 		k := groupKey{e.ToProject, e.ToPath, e.ToRef}
 		if e.Component != "" {
-			k = groupKey{e.Component, "", e.ToRef}
+			name, version, _ := strings.Cut(e.Component, "@")
+			k = groupKey{name, "", version}
 		}
 		g := groups[k]
 		if g == nil {
@@ -114,18 +115,22 @@ func unpinnedIncludes(snap *snapshot.Snapshot) []Finding {
 		if groups[keys[i]].count != groups[keys[j]].count {
 			return groups[keys[i]].count > groups[keys[j]].count
 		}
-		return keys[i].project+keys[i].path < keys[j].project+keys[j].path
+		if a, b := keys[i].project+keys[i].path, keys[j].project+keys[j].path; a != b {
+			return a < b
+		}
+		return keys[i].ref < keys[j].ref
 	})
 	for _, k := range keys {
 		g := groups[k]
 		n++
 		target := includeLabel(g.sample)
 		base := target
-		if k.path != "" {
-			base = k.path
-			if i := strings.LastIndex(k.path, "/"); i >= 0 {
-				base = k.path[i+1:]
-			}
+		switch {
+		case g.sample.Component != "":
+			target = k.project
+			base = k.project[strings.LastIndex(k.project, "/")+1:]
+		case k.path != "":
+			base = k.path[strings.LastIndex(k.path, "/")+1:]
 		}
 		ref := k.ref
 		if ref == "" {

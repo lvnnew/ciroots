@@ -10,6 +10,8 @@ ciroots who-uses northwind/ci-templates:templates/go-test.yml.go-unit -s snapsho
 
 Shows consumer project, file, ref, pin (moving branch vs pinned tag/sha), include kind, and chain hop count.
 
+A `.job` suffix labels the rows with that job; it does not narrow the list to consumers that actually use the job.
+
 ## what-uses
 
 ```bash

@@ -45,13 +45,10 @@ checksum:
 sboms:
   - artifacts: archive
 
+# Body comes from CHANGELOG.md via `goreleaser release --release-notes`
+# (see .github/workflows/release.yml). Disable the commit-list changelog.
 changelog:
-  use: github
-  sort: asc
-  filters:
-    exclude:
-      - "^chore:\\s*release"
-      - "^Merge pull request"
+  disable: true
 
 dockers:
   - id: linux-amd64

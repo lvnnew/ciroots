@@ -21,6 +21,10 @@ make gen-demo   # refresh embedded demo if fixtures change
 - Prefer invented names in fixtures (`northwind/*`)
 - English UI and docs; short docs pages with a live example per command
 
+## Optional e2e (self-managed GitLab)
+
+Heavy; **not** in PR CI. See [`test/e2e/README.md`](test/e2e/README.md): Docker Compose GitLab CE → `seed.py` → `verify.py`.
+
 ## License
 
 Contributions are licensed under [Apache-2.0](LICENSE).

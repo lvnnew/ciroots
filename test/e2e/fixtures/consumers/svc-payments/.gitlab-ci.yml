@@ -1,0 +1,3 @@
+# unused — real config is in acme/apps/ci-config-host via ci_config_path
+unused:
+  script: ["echo should-not-run"]

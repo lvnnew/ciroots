@@ -27,3 +27,8 @@ Thumbs.db
 # Env
 .env
 .env.*
+
+# e2e runtime artifacts (seed tokens + generated snaps)
+test/e2e/snapshot*.json
+test/e2e/report.html
+test/e2e/.env.e2e

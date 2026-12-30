@@ -1,0 +1,10 @@
+include:
+  - project: acme/platform/ci-templates
+    file: templates/nested-parent.yml
+    ref: main
+  - project: acme/platform/ci-templates
+    file: templates/docker-build.yml
+    ref: main
+
+deploy:
+  extends: .parent

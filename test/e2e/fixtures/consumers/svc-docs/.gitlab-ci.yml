@@ -1,0 +1,6 @@
+include:
+  - local: ci/local-rules.yml
+
+pages:
+  extends: .docs-rules
+  script: ["echo pages"]
