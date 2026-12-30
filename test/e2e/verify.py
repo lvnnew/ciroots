@@ -228,8 +228,10 @@ def main() -> int:
         and "go install" not in r.stdout
         and "uname -m" in r.stdout
         and "sha256sum" in r.stdout
-        and "stage: .pre" in r.stdout,
-        "arch+checksum+.pre",
+        and "stage: test" in r.stdout
+        and "stage: .pre" not in r.stdout
+        and "stage: .post" not in r.stdout,
+        "arch+checksum+stage test",
     )
 
     r = run([bin, "audit", "-s", str(snap), "--format", "json"])
