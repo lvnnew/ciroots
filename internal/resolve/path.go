@@ -35,10 +35,10 @@ func EncodeFilePath(p string) string {
 
 // CIConfigRef describes a project's ci_config_path, including cross-project forms.
 type CIConfigRef struct {
-	LocalPath     string // same-repo path (normal case)
-	OtherProject  string // path_with_namespace when file@project
-	OtherPath     string
-	OtherRef      string // optional; empty → use that project's default branch
+	LocalPath      string // same-repo path (normal case)
+	OtherProject   string // path_with_namespace when file@project
+	OtherPath      string
+	OtherRef       string // optional; empty → use that project's default branch
 	IsCrossProject bool
 }
 

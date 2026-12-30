@@ -30,12 +30,12 @@ type FileFetcher interface {
 
 // Options controls resolution.
 type Options struct {
-	FetchRemotes       bool
-	KnownVars          map[string]string
-	Concurrency        int
-	OnProgress         func(msg string)
-	RecordTemplatesOnly bool // local mode: don't fetch gitlab-org templates
-	DefaultBranches    map[string]string // project → default branch (for empty refs)
+	FetchRemotes        bool
+	KnownVars           map[string]string
+	Concurrency         int
+	OnProgress          func(msg string)
+	RecordTemplatesOnly bool              // local mode: don't fetch gitlab-org templates
+	DefaultBranches     map[string]string // project → default branch (for empty refs)
 }
 
 // Engine builds a snapshot graph from root projects.

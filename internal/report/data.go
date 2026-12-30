@@ -12,12 +12,12 @@ import (
 
 // ReportData is the JSON payload of the HTML report and of `report --format json`.
 type ReportData struct {
-	ToolVersion string `json:"tool_version,omitempty"`
-	Source      string `json:"source"`
-	BaseURL     string `json:"base_url,omitempty"`
-	GroupPath   string `json:"group_path,omitempty"`
-	CapturedAt  string `json:"captured_at,omitempty"`
-	Partial     bool   `json:"partial,omitempty"`
+	ToolVersion   string `json:"tool_version,omitempty"`
+	Source        string `json:"source"`
+	BaseURL       string `json:"base_url,omitempty"`
+	GroupPath     string `json:"group_path,omitempty"`
+	CapturedAt    string `json:"captured_at,omitempty"`
+	Partial       bool   `json:"partial,omitempty"`
 	PartialReason string `json:"partial_reason,omitempty"`
 
 	ProjectCount   int `json:"project_count"`
