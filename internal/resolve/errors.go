@@ -18,7 +18,7 @@ func (e *FetchError) Error() string {
 	return e.Code
 }
 
-func ErrNotFound(msg string) error { return &FetchError{Code: "not_found", Message: msg} }
+func ErrNotFound(msg string) error  { return &FetchError{Code: "not_found", Message: msg} }
 func ErrForbidden(msg string) error { return &FetchError{Code: "forbidden", Message: msg} }
 func ErrExternal(msg string) error  { return &FetchError{Code: "external", Message: msg} }
 func ErrEmptyGlob(pattern string) error {

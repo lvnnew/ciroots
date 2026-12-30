@@ -103,7 +103,7 @@ child:
         ref: main
 `,
 			snapshot.FileKey("acme/templates", "v1.0.0", "templates/base.yml"): ".base:\n  script: [\"true\"]\n",
-			snapshot.FileKey("acme/templates", "main", "templates/base.yml"):    ".base:\n  script: [\"true\"]\n",
+			snapshot.FileKey("acme/templates", "main", "templates/base.yml"):   ".base:\n  script: [\"true\"]\n",
 		},
 		refs: map[string]string{
 			"acme/templates@v1.0.0": "tag",
@@ -223,9 +223,6 @@ include:
 	for _, file := range snap.Files {
 		if strings.Contains(file.Path, "templates/") && file.Broken {
 			t.Fatalf("template should not be broken locally: %+v", file)
-		}
-		if file.External && !strings.Contains(file.Path, "Code-Quality") && !strings.Contains(file.Path, "templates/") {
-			// ok
 		}
 	}
 	var edgeOK bool

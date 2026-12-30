@@ -23,16 +23,16 @@ type Snapshot struct {
 }
 
 type Meta struct {
-	Source      string    `json:"source"` // gitlab|local|demo
-	BaseURL     string    `json:"base_url,omitempty"`
-	GroupPath   string    `json:"group_path,omitempty"`
-	CapturedAt  time.Time `json:"captured_at"`
-	ToolVersion string    `json:"tool_version,omitempty"`
-	ProjectN    int       `json:"project_count"`
-	FileN       int       `json:"file_count"`
-	EdgeN       int       `json:"edge_count"`
-	Partial     bool      `json:"partial,omitempty"` // interrupted or timed out
-	PartialReason string  `json:"partial_reason,omitempty"`
+	Source        string    `json:"source"` // gitlab|local|demo
+	BaseURL       string    `json:"base_url,omitempty"`
+	GroupPath     string    `json:"group_path,omitempty"`
+	CapturedAt    time.Time `json:"captured_at"`
+	ToolVersion   string    `json:"tool_version,omitempty"`
+	ProjectN      int       `json:"project_count"`
+	FileN         int       `json:"file_count"`
+	EdgeN         int       `json:"edge_count"`
+	Partial       bool      `json:"partial,omitempty"` // interrupted or timed out
+	PartialReason string    `json:"partial_reason,omitempty"`
 }
 
 type Project struct {
@@ -59,9 +59,9 @@ type File struct {
 	HasSpec     bool     `json:"has_spec,omitempty"`
 	InputKeys   []string `json:"input_keys,omitempty"` // keys only, never values
 	Broken      bool     `json:"broken,omitempty"`
-	NoCI        bool     `json:"no_ci,omitempty"`        // project has no CI config (not an error)
-	Forbidden   bool     `json:"forbidden,omitempty"`    // 403 / no access
-	External    bool     `json:"external,omitempty"`     // recorded but not fetched (e.g. template offline)
+	NoCI        bool     `json:"no_ci,omitempty"`     // project has no CI config (not an error)
+	Forbidden   bool     `json:"forbidden,omitempty"` // 403 / no access
+	External    bool     `json:"external,omitempty"`  // recorded but not fetched (e.g. template offline)
 	Error       string   `json:"error,omitempty"`
 }
 
