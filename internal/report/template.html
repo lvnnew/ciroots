@@ -6,26 +6,35 @@
 <title>CIROOTS</title>
 <style>
 :root {
-  --bg: #f3f5f2; --bg-card: #fffef9; --bg-hover: #e7ece6;
-  --text: #1c2420; --muted: #5c6b63; --border: #cfd8d2;
-  --accent: #0f766e; --accent-2: #115e59; --danger: #b91c1c;
-  --warn: #b45309; --ok: #047857; --on-pill: #fff;
-  --font: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  --bg: #eef2ef; --bg-card: #fffefb; --bg-hover: #e2e9e4;
+  --text: #15201b; --muted: #5a6b62; --border: #c5d0c9;
+  --accent: #0d6e66; --accent-2: #0f4f4a; --danger: #b42318;
+  --warn: #b54708; --ok: #067647; --info: #175cd3; --on-pill: #fff;
+  --chip-branch: #fef0c7; --chip-branch-fg: #93370d;
+  --chip-tag: #dcfae6; --chip-tag-fg: #085d3a;
+  --chip-sha: #e0f2fe; --chip-sha-fg: #0c4a6e;
+  --font: "Source Serif 4", "Iowan Old Style", Palatino, serif;
   --sans: "IBM Plex Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 [data-theme="dark"] {
-  --bg: #101614; --bg-card: #18201c; --bg-hover: #24302a;
-  --text: #e8f0ea; --muted: #8fa398; --border: #2c3a33;
-  --accent: #2dd4bf; --accent-2: #5eead4; --danger: #f87171;
-  --warn: #fbbf24; --ok: #34d399;
+  --bg: #0e1512; --bg-card: #16201b; --bg-hover: #1f2c26;
+  --text: #e7f0ea; --muted: #8fa398; --border: #2a3a32;
+  --accent: #2dd4bf; --accent-2: #5eead4; --danger: #f97066;
+  --warn: #fdb022; --ok: #32d583; --info: #60a5fa;
+  --chip-branch: #422006; --chip-branch-fg: #fdb022;
+  --chip-tag: #052e1c; --chip-tag-fg: #32d583;
+  --chip-sha: #082f49; --chip-sha-fg: #7dd3fc;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+html, body { margin: 0; padding: 0; background:
+  radial-gradient(1200px 500px at 10% -10%, rgba(13,110,102,.12), transparent 55%),
+  radial-gradient(900px 400px at 100% 0%, rgba(180,71,8,.08), transparent 50%),
+  var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
 header {
   display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-  padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--bg-card);
-  position: sticky; top: 0; z-index: 10;
+  padding: 14px 20px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10;
 }
 .brand { font-family: var(--font); font-weight: 700; font-size: 22px; letter-spacing: .02em; color: var(--accent-2); }
 .brand span { font-family: var(--sans); color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 10px; }
@@ -42,36 +51,61 @@ nav button.active { border-color: var(--border); }
   background: var(--bg); color: var(--text); font: inherit;
 }
 #themeBtn { border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 6px 10px; border-radius: 6px; cursor: pointer; }
-main { padding: 20px; max-width: 1400px; margin: 0 auto; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 20px; }
+main { padding: 20px; max-width: 1480px; margin: 0 auto; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .card .n { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; font-family: var(--font); }
 .card .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+.grid2 { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 .panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
 .panel h2 { margin: 0 0 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
 .view { display: none; }
 .view.active { display: block; }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td.wrap, th.wrap { white-space: normal; word-break: break-word; }
 .mono { font-family: var(--mono); font-size: 12px; }
 .pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--on-pill); }
 .pill.critical, .pill.high { background: var(--danger); }
 .pill.medium { background: var(--warn); color: #111; }
 .pill.low, .pill.info { background: var(--accent); }
-#graphWrap { height: min(70vh, 640px); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); position: relative; }
-#graphSvg { width: 100%; height: 100%; }
+.refchip {
+  display: inline-flex; align-items: center; gap: 4px; margin: 1px 3px 1px 0;
+  border-radius: 999px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; font-weight: 600;
+}
+.refchip.branch { background: var(--chip-branch); color: var(--chip-branch-fg); }
+.refchip.tag { background: var(--chip-tag); color: var(--chip-tag-fg); }
+.refchip.sha, .refchip.n\/a, .refchip.unresolved { background: var(--chip-sha); color: var(--chip-sha-fg); }
+.bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--bg-hover); margin: 8px 0 4px; }
+.bar > i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 12px; }
+.legend b { color: var(--text); font-weight: 600; }
+.ratio { font-family: var(--font); font-size: 20px; margin-top: 6px; }
+#graphToolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+#graphToolbar button, #graphToolbar select {
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  padding: 5px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px;
+}
+#graphWrap { height: min(82vh, 900px); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); position: relative; touch-action: none; }
+#graphSvg { width: 100%; height: 100%; cursor: grab; }
+#graphSvg.dragging { cursor: grabbing; }
 .node circle { stroke: var(--border); stroke-width: 1.5; cursor: pointer; }
-.node text { font-size: 10px; fill: var(--text); pointer-events: none; font-family: var(--sans); }
-.link { stroke: var(--muted); stroke-opacity: .4; fill: none; }
+.node text { font-size: 11px; fill: var(--text); pointer-events: none; font-family: var(--sans); }
+.node.dim { opacity: .18; }
+.link { stroke: var(--muted); stroke-opacity: .45; fill: none; }
 .link.moving { stroke: var(--warn); }
 .link.pinned { stroke: var(--ok); }
 .link.broken { stroke: var(--danger); stroke-dasharray: 4 3; }
+.link.dim { opacity: .12; }
 .tooltip {
   position: absolute; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px;
-  padding: 8px 10px; font-size: 12px; pointer-events: none; display: none; max-width: 340px; z-index: 5;
-  box-shadow: 0 6px 20px rgba(0,0,0,.12);
+  padding: 8px 10px; font-size: 12px; pointer-events: none; display: none; max-width: 380px; z-index: 5;
+  box-shadow: 0 6px 20px rgba(0,0,0,.12); white-space: pre-wrap;
 }
+.banner { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+[data-theme="dark"] .banner { background: #431407; border-color: #9a3412; color: #fdba74; }
 footer { padding: 28px 20px; color: var(--muted); font-size: 12px; text-align: center; }
 .empty { padding: 24px; color: var(--muted); text-align: center; }
 @media (max-width: 640px) { header { padding: 10px 12px; } main { padding: 12px; } #search { width: 100%; } }
@@ -92,14 +126,28 @@ footer { padding: 28px 20px; color: var(--muted); font-size: 12px; text-align: c
   <button id="themeBtn" type="button" title="Toggle theme">Theme</button>
 </header>
 <main>
+  <div id="partialBanner" class="banner" style="display:none"></div>
   <section id="view-overview" class="view active">
     <div class="cards" id="cards"></div>
+    <div class="grid2">
+      <div class="panel"><h2>Severity breakdown</h2><div id="sevBreakdown"></div></div>
+      <div class="panel"><h2>Pinned vs moving</h2><div id="pinRatio"></div></div>
+    </div>
     <div class="panel"><h2>Top shared templates</h2><div id="topTemplates"></div></div>
     <div class="panel"><h2>Audit highlights</h2><div id="topFindings"></div></div>
   </section>
   <section id="view-graph" class="view">
     <div class="panel">
       <h2>Include graph <span id="graphHint" style="color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0"></span></h2>
+      <div id="graphToolbar">
+        <button type="button" id="zoomIn">Zoom +</button>
+        <button type="button" id="zoomOut">Zoom −</button>
+        <button type="button" id="zoomReset">Reset</button>
+        <button type="button" id="clearFocus">Clear focus</button>
+        <label style="color:var(--muted);font-size:12px">Focus
+          <select id="focusSelect"><option value="">(all)</option></select>
+        </label>
+      </div>
       <div id="graphWrap"><svg id="graphSvg"></svg><div class="tooltip" id="tip"></div></div>
     </div>
   </section>
@@ -111,40 +159,19 @@ footer { padding: 28px 20px; color: var(--muted); font-size: 12px; text-align: c
 <script>
 const DATA = __CIROOTS_DATA__;
 (function () {
-  const root = document.documentElement;
-  const saved = localStorage.getItem("ciroots-theme");
-  if (saved) root.setAttribute("data-theme", saved);
-  else if (matchMedia("(prefers-color-scheme: dark)").matches) root.setAttribute("data-theme", "dark");
-  document.getElementById("themeBtn").onclick = () => {
-    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
-    localStorage.setItem("ciroots-theme", next);
-    drawGraph();
-  };
-  document.getElementById("subtitle").textContent =
-    (DATA.group_path || DATA.source || "") + (DATA.tool_version ? " · " + DATA.tool_version : "");
-
-  const q = () => (document.getElementById("search").value || "").trim().toLowerCase();
-  const match = (...xs) => !q() || xs.some(s => String(s || "").toLowerCase().includes(q()));
-  function showView(name) {
-    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
-    document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.view === name));
-    history.replaceState(null, "", "#" + name);
-    if (name === "graph") drawGraph();
-  }
-  document.getElementById("nav").onclick = (e) => {
-    const b = e.target.closest("button[data-view]");
-    if (b) showView(b.dataset.view);
-  };
-  const hash = (location.hash || "#overview").slice(1);
-  if (["overview","graph","templates","projects","audit"].includes(hash)) showView(hash);
-
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  // Helpers first — showView(#graph) on load must not hit TDZ on esc.
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
   const pill = sev => `<span class="pill ${esc(sev)}">${esc(sev)}</span>`;
-  function table(headers, rows, empty) {
+  const refChip = (ref, kind, count) => {
+    const k = (kind || "branch").toLowerCase();
+    const label = count != null ? `${ref} ×${count}` : ref;
+    return `<span class="refchip ${esc(k)}" title="${esc(k)}">${esc(label)}</span>`;
+  };
+  function table(headers, rows, empty, colClass) {
     if (!rows.length) return `<div class="empty">${empty || "No rows"}</div>`;
-    let h = "<table><thead><tr>" + headers.map(x => `<th>${x}</th>`).join("") + "</tr></thead><tbody>";
-    for (const r of rows) h += "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>";
+    const cls = colClass || [];
+    let h = "<table><thead><tr>" + headers.map((x,i) => `<th class="${cls[i]||""}">${x}</th>`).join("") + "</tr></thead><tbody>";
+    for (const r of rows) h += "<tr>" + r.map((c,i) => `<td class="${cls[i]||""}">${c}</td>`).join("") + "</tr>";
     return h + "</tbody></table>";
   }
   function templates() { return DATA.templates || DATA.template_stats || []; }
@@ -152,7 +179,8 @@ const DATA = __CIROOTS_DATA__;
     return (DATA.findings || []).map(f => ({
       severity: f.severity || f.Severity, rule: f.rule || f.Rule,
       project: f.project || f.Project, file: f.file || f.File,
-      message: f.message || f.Message
+      message: f.message || f.Message, evidence: f.evidence || f.Evidence || "",
+      ref: f.ref || f.Ref || ""
     }));
   }
   function projects() {
@@ -166,12 +194,50 @@ const DATA = __CIROOTS_DATA__;
   function edges() {
     return (DATA.edges || []).map(e => ({
       from_project: e.from_project || e.FromProject, to_project: e.to_project || e.ToProject,
-      to_path: e.to_path || e.ToPath, from: e.from || e.FromKey, to: e.to || e.ToKey,
+      to_path: e.to_path || e.ToPath, from_path: e.from_path || e.FromPath,
+      from: e.from || e.FromKey, to: e.to || e.ToKey, to_ref: e.to_ref || e.ToRef,
       component: e.component || e.Component, remote_url: e.remote_url || e.RemoteURL,
       kind: e.kind || e.Kind, moving: e.moving || e.Moving, pinned: e.pinned || e.Pinned,
-      broken: e.broken || e.Broken, id: e.id || e.ID
+      broken: e.broken || e.Broken, id: e.id || e.ID, ref_kind: e.ref_kind || e.RefKind
     }));
   }
+
+  const root = document.documentElement;
+  const saved = localStorage.getItem("ciroots-theme");
+  if (saved) root.setAttribute("data-theme", saved);
+  else if (matchMedia("(prefers-color-scheme: dark)").matches) root.setAttribute("data-theme", "dark");
+  document.getElementById("themeBtn").onclick = () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    localStorage.setItem("ciroots-theme", next);
+    drawGraph();
+  };
+  document.getElementById("subtitle").textContent =
+    (DATA.group_path || DATA.source || "") + (DATA.tool_version ? " · " + DATA.tool_version : "");
+
+  if (DATA.partial || (DATA.warnings || []).some(w => String(w).includes("partial"))) {
+    const b = document.getElementById("partialBanner");
+    b.style.display = "block";
+    b.textContent = "Partial snapshot" + (DATA.partial_reason ? ": " + DATA.partial_reason : "") +
+      " — counts may be incomplete.";
+  }
+
+  const q = () => (document.getElementById("search").value || "").trim().toLowerCase();
+  const match = (...xs) => !q() || xs.some(s => String(s || "").toLowerCase().includes(q()));
+
+  let graphFocus = "";
+  let view = { scale: 1, tx: 0, ty: 0 };
+
+  function showView(name) {
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+    document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+    history.replaceState(null, "", "#" + name);
+    if (name === "graph") drawGraph();
+  }
+  document.getElementById("nav").onclick = (e) => {
+    const b = e.target.closest("button[data-view]");
+    if (b) showView(b.dataset.view);
+  };
 
   function renderCards() {
     const items = [
@@ -182,6 +248,23 @@ const DATA = __CIROOTS_DATA__;
     document.getElementById("cards").innerHTML = items.map(([l,n]) =>
       `<div class="card"><div class="n">${n||0}</div><div class="l">${l}</div></div>`).join("");
   }
+  function renderBreakdown() {
+    const sev = DATA.severity_counts || {};
+    const order = ["critical","high","medium","low","info"];
+    const colors = {critical:"var(--danger)",high:"var(--danger)",medium:"var(--warn)",low:"var(--accent)",info:"var(--info)"};
+    const total = order.reduce((s,k) => s + (sev[k]||0), 0) || 1;
+    document.getElementById("sevBreakdown").innerHTML =
+      `<div class="bar">${order.map(k => `<i style="width:${((sev[k]||0)/total)*100}%;background:${colors[k]}"></i>`).join("")}</div>` +
+      `<div class="legend">${order.map(k => `<span><b>${sev[k]||0}</b> ${k}</span>`).join("")}</div>`;
+    const moving = DATA.moving_includes || 0, pinned = DATA.pinned_includes || 0;
+    const sum = moving + pinned || 1;
+    document.getElementById("pinRatio").innerHTML =
+      `<div class="ratio">${pinned} pinned · ${moving} moving</div>` +
+      `<div class="bar"><i style="width:${(pinned/sum)*100}%;background:var(--ok)"></i>` +
+      `<i style="width:${(moving/sum)*100}%;background:var(--warn)"></i></div>` +
+      `<div class="legend"><span><b>${Math.round((pinned/sum)*100)}%</b> pinned</span>` +
+      `<span><b>${Math.round((moving/sum)*100)}%</b> moving</span></div>`;
+  }
   function renderOverview() {
     const stats = templates().slice().sort((a,b) => (b.uses||b.consumers||0) - (a.uses||a.consumers||0))
       .filter(t => match(t.project, t.path, t.label, t.id)).slice(0, 12);
@@ -191,26 +274,30 @@ const DATA = __CIROOTS_DATA__;
         const label = t.label || ((t.project||"") + ":" + (t.path||""));
         const cons = Array.isArray(t.consumers) ? t.consumers.length : (t.consumers || 0);
         const refs = Array.isArray(t.refs)
-          ? t.refs.map(r => (r.ref||r) + "×" + (r.count||1)).join(", ")
-          : Object.entries(t.refs||{}).map(([k,v]) => k+"×"+v).join(", ");
-        return [`<span class="mono">${esc(label)}</span>`, t.uses || cons, cons, `<span class="mono">${esc(refs)}</span>`];
-      }), "No templates");
-    const fs = findings().filter(f => match(f.project, f.rule, f.message)).slice(0, 8);
+          ? t.refs.map(r => refChip(r.ref || r, r.ref_kind || (r.pinned ? "tag" : "branch"), r.count)).join(" ")
+          : Object.entries(t.refs||{}).map(([k,v]) => refChip(k, "branch", v)).join(" ");
+        return [`<span class="mono">${esc(label)}</span>`, t.uses || cons, cons, refs || "—"];
+      }), "No templates", ["wrap","","", "wrap"]);
+    const fs = findings().filter(f => match(f.project, f.rule, f.message, f.file)).slice(0, 8);
     document.getElementById("topFindings").innerHTML = table(
       ["Sev", "Rule", "Project", "Message"],
-      fs.map(f => [pill(f.severity), esc(f.rule), `<span class="mono">${esc(f.project||"")}</span>`, esc(f.message)]),
-      "No findings");
+      fs.map(f => [pill(f.severity), esc(f.rule), `<span class="mono">${esc(f.project||"")}</span>`,
+        `<span>${esc(f.message)}${f.evidence ? ` <span class="mono" style="color:var(--muted)">(${esc(f.evidence)})</span>` : ""}</span>`]),
+      "No findings", ["","","wrap","wrap"]);
   }
   function renderTemplates() {
     const stats = templates().slice().sort((a,b) => (b.uses||0) - (a.uses||0))
       .filter(t => match(t.project, t.path, t.label, t.id));
     document.getElementById("templatesTable").innerHTML = table(
-      ["Template", "Uses", "Consumers", "Moving", "Pinned", "Broken"],
+      ["Template", "Uses", "Consumers", "Refs", "Moving", "Pinned", "Broken"],
       stats.slice(0, 500).map(t => {
         const label = t.label || ((t.project||"") + ":" + (t.path||""));
         const cons = Array.isArray(t.consumers) ? t.consumers.length : (t.consumers || 0);
-        return [`<span class="mono">${esc(label)}</span>`, t.uses||cons, cons, t.moving||0, t.pinned||0, t.broken||0];
-      }));
+        const refs = Array.isArray(t.refs)
+          ? t.refs.map(r => refChip(r.ref || r, r.ref_kind || (r.pinned ? "tag" : "branch"), r.count)).join(" ")
+          : "";
+        return [`<span class="mono">${esc(label)}</span>`, t.uses||cons, cons, refs||"—", t.moving||0, t.pinned||0, t.broken||0];
+      }), "No templates", ["wrap","","","wrap","","",""]);
   }
   function renderProjects() {
     const rows = projects().filter(p => match(p.path, p.name));
@@ -218,7 +305,7 @@ const DATA = __CIROOTS_DATA__;
       ["Path", "Includes out", "Used by", "Archived"],
       rows.slice(0, 500).map(p => [
         `<span class="mono">${esc(p.path)}</span>`, p.out, p.inn, p.archived ? "yes" : ""
-      ]));
+      ]), "No projects", ["wrap","","",""]);
   }
   function renderAudit() {
     const rows = findings().filter(f => match(f.project, f.rule, f.message, f.file));
@@ -226,8 +313,52 @@ const DATA = __CIROOTS_DATA__;
       ["Sev", "Rule", "Project", "File", "Message"],
       rows.slice(0, 500).map(f => [
         pill(f.severity), esc(f.rule), `<span class="mono">${esc(f.project||"")}</span>`,
-        `<span class="mono">${esc(f.file||"")}</span>`, esc(f.message)
-      ]));
+        `<span class="mono">${esc(f.file||"")}</span>`,
+        `<span>${esc(f.message)}${f.evidence ? `<div class="mono" style="color:var(--muted);margin-top:2px">${esc(f.evidence)}</div>` : ""}</span>`
+      ]), "No findings", ["","","wrap","wrap","wrap"]);
+  }
+
+  function layeredLayout(nodes, links, W, H) {
+    const outs = new Map(nodes.map(n => [n.id, 0]));
+    const inns = new Map(nodes.map(n => [n.id, 0]));
+    for (const l of links) {
+      outs.set(l.source.id, (outs.get(l.source.id)||0)+1);
+      inns.set(l.target.id, (inns.get(l.target.id)||0)+1);
+    }
+    // Layer 0: sources (projects with outbound), then templates/external.
+    const layer = new Map();
+    for (const n of nodes) {
+      if (n.kind === "project") layer.set(n.id, 0);
+      else if (n.kind === "template") layer.set(n.id, 1);
+      else layer.set(n.id, 2);
+    }
+    // Promote nodes with only inbound from layer0.
+    const byLayer = [[],[],[]];
+    for (const n of nodes) byLayer[layer.get(n.id) || 0].push(n);
+    const maxL = Math.max(1, ...byLayer.map(x => x.length));
+    const xFor = (li) => 56 + li * ((W - 200) / 2);
+    for (let li = 0; li < byLayer.length; li++) {
+      const col = byLayer[li];
+      col.sort((a,b) => a.label.localeCompare(b.label));
+      const span = Math.max(col.length, 1);
+      const gap = Math.max(14, (H - 40) / span);
+      col.forEach((n, i) => {
+        n.x = xFor(li);
+        n.y = 20 + gap * (i + 0.5);
+        n.vx = 0; n.vy = 0;
+      });
+    }
+    for (let iter = 0; iter < 80; iter++) {
+      for (const col of byLayer) {
+        col.sort((a,b) => a.y - b.y);
+        for (let i = 1; i < col.length; i++) {
+          const minY = col[i-1].y + 15;
+          if (col[i].y < minY) col[i].y = minY;
+        }
+      }
+      for (const n of nodes) n.y = Math.max(16, Math.min(H - 16, n.y));
+    }
+    return maxL;
   }
 
   function drawGraph() {
@@ -239,18 +370,35 @@ const DATA = __CIROOTS_DATA__;
     let ed = edges();
     const query = q();
     if (query) {
-      ed = ed.filter(e => [e.from_project, e.to_project, e.to_path, e.from, e.to, e.component]
+      ed = ed.filter(e => [e.from_project, e.to_project, e.to_path, e.from, e.to, e.component, e.from_path]
         .some(x => String(x||"").toLowerCase().includes(query)));
     }
-    const MAX_E = 250;
-    document.getElementById("graphHint").textContent =
-      ed.length > MAX_E ? `(showing ${MAX_E}/${ed.length} — refine search)` : `(${ed.length} edges)`;
+    const MAX_E = 180;
+    const capped = ed.length > MAX_E;
     ed = ed.slice(0, MAX_E);
+    document.getElementById("graphHint").textContent =
+      capped ? `(showing ${MAX_E} edges — refine search or focus a node)` : `(${ed.length} edges)`;
+
+    const shortLabel = (s, kind) => {
+      s = String(s || "");
+      if (kind === "project") {
+        const parts = s.split("/");
+        return parts.length >= 2 ? parts.slice(-2).join("/") : s;
+      }
+      if (kind === "template" && s.includes(":")) {
+        const [proj, path] = s.split(":");
+        const pp = proj.split("/");
+        const shortProj = pp.length >= 2 ? pp.slice(-2).join("/") : proj;
+        const base = path.split("/").pop();
+        return shortProj + ":" + base;
+      }
+      if (s.length > 42) return s.slice(0, 41) + "…";
+      return s;
+    };
     const nodeMap = new Map();
     const ensure = (id, label, kind) => {
       if (!id) return null;
-      if (!nodeMap.has(id)) nodeMap.set(id, {id, label: label||id, kind: kind||"file",
-        x: W/2+(Math.random()-.5)*W*.4, y: H/2+(Math.random()-.5)*H*.4, vx:0, vy:0});
+      if (!nodeMap.has(id)) nodeMap.set(id, {id, label: label||id, short: shortLabel(label||id, kind), kind: kind||"file"});
       return nodeMap.get(id);
     };
     const links = [];
@@ -259,38 +407,52 @@ const DATA = __CIROOTS_DATA__;
       const bLabel = e.to_project ? (e.to_project + ":" + (e.to_path||"")) : (e.component || e.remote_url || e.to || "ext");
       const bId = e.to_project ? ("tmpl:"+e.to_project+":"+(e.to_path||"")) : ("ext:"+(e.component||e.remote_url||e.id));
       const b = ensure(bId, bLabel, e.to_project ? "template" : "external");
-      if (a && b) links.push({source:a, target:b, moving:e.moving, pinned:e.pinned, broken:e.broken});
+      if (a && b) links.push({source:a, target:b, moving:e.moving, pinned:e.pinned, broken:e.broken, ref:e.to_ref, kind:e.kind});
     }
     const nodes = [...nodeMap.values()];
+    const sel = document.getElementById("focusSelect");
+    const prev = graphFocus || sel.value;
+    sel.innerHTML = `<option value="">(all)</option>` + nodes.slice().sort((a,b)=>a.label.localeCompare(b.label))
+      .map(n => `<option value="${esc(n.id)}">${esc(n.label.length>60?n.label.slice(0,59)+"…":n.label)}</option>`).join("");
+    if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+    graphFocus = sel.value;
+
     if (!nodes.length) {
       svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".5">No edges match</text>`;
       return;
     }
-    for (let iter=0; iter<80; iter++) {
-      for (let i=0;i<nodes.length;i++) for (let j=i+1;j<nodes.length;j++) {
-        let dx=nodes[i].x-nodes[j].x, dy=nodes[i].y-nodes[j].y, d2=dx*dx+dy*dy||1, f=800/d2;
-        dx*=f; dy*=f; nodes[i].vx+=dx; nodes[i].vy+=dy; nodes[j].vx-=dx; nodes[j].vy-=dy;
-      }
+    layeredLayout(nodes, links, W, H);
+
+    const focusSet = new Set();
+    if (graphFocus) {
+      focusSet.add(graphFocus);
       for (const l of links) {
-        let dx=l.target.x-l.source.x, dy=l.target.y-l.source.y, d=Math.sqrt(dx*dx+dy*dy)||1, f=(d-120)*.02;
-        dx=dx/d*f; dy=dy/d*f; l.source.vx+=dx; l.source.vy+=dy; l.target.vx-=dx; l.target.vy-=dy;
-      }
-      for (const n of nodes) {
-        n.vx+=(W/2-n.x)*.005; n.vy+=(H/2-n.y)*.005; n.vx*=.85; n.vy*=.85;
-        n.x=Math.max(30,Math.min(W-30,n.x+n.vx)); n.y=Math.max(30,Math.min(H-30,n.y+n.vy));
+        if (l.source.id === graphFocus) focusSet.add(l.target.id);
+        if (l.target.id === graphFocus) focusSet.add(l.source.id);
       }
     }
-    let html="";
+
+    const gTransform = `translate(${view.tx},${view.ty}) scale(${view.scale})`;
+    let html = `<g id="viewport" transform="${gTransform}">`;
     for (const l of links) {
-      let cls="link"; if (l.broken) cls+=" broken"; else if (l.pinned) cls+=" pinned"; else if (l.moving) cls+=" moving";
-      html+=`<line class="${cls}" x1="${l.source.x}" y1="${l.source.y}" x2="${l.target.x}" y2="${l.target.y}"/>`;
+      let cls = "link";
+      if (l.broken) cls += " broken"; else if (l.pinned) cls += " pinned"; else if (l.moving) cls += " moving";
+      if (graphFocus && !focusSet.has(l.source.id) && !focusSet.has(l.target.id)) cls += " dim";
+      const mx = (l.source.x + l.target.x) / 2;
+      const my = (l.source.y + l.target.y) / 2 - 18;
+      html += `<path class="${cls}" d="M${l.source.x},${l.source.y} Q${mx},${my} ${l.target.x},${l.target.y}"/>`;
     }
     for (const n of nodes) {
       const fill = n.kind==="template"?"var(--accent)":n.kind==="external"?"var(--warn)":"var(--accent-2)";
-      const label = n.label.length>28?n.label.slice(0,27)+"…":n.label;
-      html+=`<g class="node" data-label="${esc(n.label)}"><circle cx="${n.x}" cy="${n.y}" r="7" fill="${fill}"/><text x="${n.x+10}" y="${n.y+3}">${esc(label)}</text></g>`;
+      const label = n.short || n.label;
+      const dim = graphFocus && !focusSet.has(n.id) ? " dim" : "";
+      html += `<g class="node${dim}" data-id="${esc(n.id)}" data-label="${esc(n.label)}">` +
+        `<circle cx="${n.x}" cy="${n.y}" r="${n.kind==="project"?7:6}" fill="${fill}"/>` +
+        `<text x="${n.x+10}" y="${n.y+3}" font-size="10">${esc(label)}</text></g>`;
     }
-    svg.innerHTML=html;
+    html += `</g>`;
+    svg.innerHTML = html;
+
     svg.querySelectorAll(".node").forEach(g => {
       g.onmouseenter = () => { tip.style.display="block"; tip.textContent=g.getAttribute("data-label"); };
       g.onmousemove = (ev) => {
@@ -298,19 +460,54 @@ const DATA = __CIROOTS_DATA__;
         tip.style.left=(ev.clientX-r.left+12)+"px"; tip.style.top=(ev.clientY-r.top+12)+"px";
       };
       g.onmouseleave = () => { tip.style.display="none"; };
-      g.onclick = () => { document.getElementById("search").value=g.getAttribute("data-label").split(":")[0]; refresh(); };
+      g.onclick = () => {
+        graphFocus = g.getAttribute("data-id");
+        document.getElementById("focusSelect").value = graphFocus;
+        drawGraph();
+      };
     });
   }
 
+  // Pan / zoom
+  (function bindPanZoom() {
+    const svg = document.getElementById("graphSvg");
+    const wrap = document.getElementById("graphWrap");
+    let dragging = false, lx=0, ly=0;
+    svg.addEventListener("pointerdown", e => { dragging=true; lx=e.clientX; ly=e.clientY; svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener("pointerup", e => { dragging=false; svg.classList.remove("dragging"); try{svg.releasePointerCapture(e.pointerId)}catch(_){} });
+    svg.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      view.tx += (e.clientX - lx); view.ty += (e.clientY - ly);
+      lx = e.clientX; ly = e.clientY;
+      const vp = document.getElementById("viewport");
+      if (vp) vp.setAttribute("transform", `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+    });
+    wrap.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      view.scale = Math.min(3, Math.max(0.35, view.scale * factor));
+      const vp = document.getElementById("viewport");
+      if (vp) vp.setAttribute("transform", `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+    }, {passive:false});
+    document.getElementById("zoomIn").onclick = () => { view.scale=Math.min(3,view.scale*1.15); drawGraph(); };
+    document.getElementById("zoomOut").onclick = () => { view.scale=Math.max(0.35,view.scale/1.15); drawGraph(); };
+    document.getElementById("zoomReset").onclick = () => { view={scale:1,tx:0,ty:0}; drawGraph(); };
+    document.getElementById("clearFocus").onclick = () => { graphFocus=""; document.getElementById("focusSelect").value=""; drawGraph(); };
+    document.getElementById("focusSelect").onchange = (e) => { graphFocus = e.target.value; drawGraph(); };
+  })();
+
   function refresh() {
-    renderCards(); renderOverview(); renderTemplates(); renderProjects(); renderAudit();
+    renderCards(); renderBreakdown(); renderOverview(); renderTemplates(); renderProjects(); renderAudit();
     if (document.getElementById("view-graph").classList.contains("active")) drawGraph();
   }
   document.getElementById("search").addEventListener("input", refresh);
   window.addEventListener("resize", () => {
     if (document.getElementById("view-graph").classList.contains("active")) drawGraph();
   });
+
+  const hash = (location.hash || "#overview").slice(1);
   refresh();
+  if (["overview","graph","templates","projects","audit"].includes(hash)) showView(hash);
 })();
 </script>
 </body>

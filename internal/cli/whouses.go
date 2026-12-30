@@ -117,7 +117,12 @@ func printUsages(usages []query.Usage, target string) error {
 			}
 			chain := ""
 			if len(u.Chain) > 0 {
-				chain = fmt.Sprintf("%d hops", len(u.Chain)-1)
+				hops := len(u.Chain) - 1
+				if hops == 1 {
+					chain = "1 hop"
+				} else {
+					chain = fmt.Sprintf("%d hops", hops)
+				}
 			}
 			rows = append(rows, []string{u.ConsumerProject, u.ConsumerFile, u.ToRef, pin, u.EdgeKind, chain})
 		}

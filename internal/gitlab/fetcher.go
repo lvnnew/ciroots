@@ -9,13 +9,14 @@ import (
 	"github.com/lvnnew/ciroots/internal/resolve"
 )
 
-// Fetcher adapts Client to resolve.FileFetcher.
+// Fetcher adapts Client to resolve.FileFetcher with caches.
 type Fetcher struct {
 	Client *Client
 
 	mu        sync.Mutex
 	refCache  map[string]refInfo
 	treeCache map[string][]string
+	fileCache map[string]fileCache
 }
 
 type refInfo struct {
@@ -23,16 +24,36 @@ type refInfo struct {
 	sha  string
 }
 
+type fileCache struct {
+	content []byte
+	sha     string
+	err     error
+}
+
 func NewFetcher(c *Client) *Fetcher {
 	return &Fetcher{
 		Client:    c,
 		refCache:  map[string]refInfo{},
 		treeCache: map[string][]string{},
+		fileCache: map[string]fileCache{},
 	}
 }
 
 func (f *Fetcher) Fetch(ctx context.Context, project, filePath, ref string) ([]byte, string, error) {
-	return f.Client.FileContent(ctx, project, filePath, ref)
+	filePath = resolve.NormalizeRepoPath(filePath)
+	key := project + "@" + ref + ":" + filePath
+	f.mu.Lock()
+	if v, ok := f.fileCache[key]; ok {
+		f.mu.Unlock()
+		return v.content, v.sha, v.err
+	}
+	f.mu.Unlock()
+
+	content, sha, err := f.Client.FileContent(ctx, project, filePath, ref)
+	f.mu.Lock()
+	f.fileCache[key] = fileCache{content: content, sha: sha, err: err}
+	f.mu.Unlock()
+	return content, sha, err
 }
 
 func (f *Fetcher) RefKind(ctx context.Context, project, ref string) (string, string, error) {
@@ -54,7 +75,7 @@ func (f *Fetcher) RefKind(ctx context.Context, project, ref string) (string, str
 }
 
 func (f *Fetcher) ListGlob(ctx context.Context, project, ref, pattern string) ([]string, error) {
-	// Determine directory prefix before first wildcard.
+	pattern = resolve.NormalizeRepoPath(pattern)
 	dir := pattern
 	if i := strings.IndexAny(dir, "*?["); i >= 0 {
 		dir = path.Dir(pattern[:i] + "x")

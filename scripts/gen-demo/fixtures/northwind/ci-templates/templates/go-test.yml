@@ -1,0 +1,11 @@
+.go-cache:
+  stage: build
+  script: ["echo cache"]
+
+.go-test:
+  stage: test
+  extends: [.go-cache]
+  script: ["go test ./..."]
+
+go-unit:
+  extends: [.go-test]

@@ -1,29 +1,41 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/lvnnew/ciroots/internal/gitlab"
+	"github.com/lvnnew/ciroots/internal/resolve"
 	"github.com/lvnnew/ciroots/internal/snapshot"
 	"github.com/lvnnew/ciroots/internal/version"
 )
 
-// Generates a realistic ~40-project demo snapshot with invented names only.
+// Generates demo snapshot by running the real include resolver over fixture YAML.
 func main() {
 	out := "internal/snapshot/embed/demo.json"
 	if len(os.Args) > 1 {
 		out = os.Args[1]
 	}
+	root, err := fixturesRoot()
+	if err != nil {
+		fatal(err)
+	}
+	snap, err := buildFromFixtures(root)
+	if err != nil {
+		fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		fatal(err)
 	}
-	snap := buildDemo()
 	if err := snap.Save(out); err != nil {
 		fatal(err)
 	}
-	fmt.Printf("wrote %s projects=%d files=%d edges=%d\n", out, len(snap.Projects), len(snap.Files), len(snap.Edges))
+	fmt.Printf("wrote %s projects=%d files=%d edges=%d (from resolver fixtures)\n",
+		out, len(snap.Projects), len(snap.Files), len(snap.Edges))
 }
 
 func fatal(err error) {
@@ -31,300 +43,438 @@ func fatal(err error) {
 	os.Exit(1)
 }
 
-func buildDemo() *snapshot.Snapshot {
-	const (
-		org      = "northwind"
-		tplProj  = "northwind/ci-templates"
-		secProj  = "northwind/security-ci"
-		compHost = "gitlab.example.com/northwind/ci-components"
-	)
-
-	projects := []snapshot.Project{
-		{ID: 1, Path: tplProj, Name: "ci-templates", DefaultBranch: "main", CIConfigPath: ".gitlab-ci.yml", WebURL: "https://gitlab.example.com/northwind/ci-templates"},
-		{ID: 2, Path: secProj, Name: "security-ci", DefaultBranch: "main", CIConfigPath: ".gitlab-ci.yml", WebURL: "https://gitlab.example.com/northwind/security-ci"},
+func fixturesRoot() (string, error) {
+	candidates := []string{
+		"scripts/gen-demo/fixtures",
+		filepath.Join(filepath.Dir(mustAbs(".")), "scripts/gen-demo/fixtures"),
 	}
-
-	services := []string{
-		"payments-api", "billing-worker", "ledger-service", "fraud-detector",
-		"checkout-web", "merchant-portal", "admin-console", "docs-site",
-		"inventory-api", "catalog-service", "search-indexer", "recommend-engine",
-		"notify-gateway", "email-relay", "sms-bridge", "push-dispatcher",
-		"auth-service", "session-store", "identity-ui", "sso-bridge",
-		"orders-api", "fulfillment", "shipping-tracker", "returns-desk",
-		"analytics-etl", "metrics-collector", "log-shipper", "trace-collector",
-		"mobile-android", "mobile-ios", "partner-sdk", "cli-tools",
-		"infra-terraform", "helm-charts", "runbooks", "chaos-labs",
-		"data-lake", "feature-flags", "ab-platform",
+	if exe, err := os.Executable(); err == nil {
+		candidates = append(candidates, filepath.Join(filepath.Dir(exe), "fixtures"))
 	}
-	for i, name := range services {
-		var group string
-		switch {
-		case i < 4:
-			group = "northwind/payments"
-		case i < 8:
-			group = "northwind/storefront"
-		case i < 12:
-			group = "northwind/catalog"
-		case i < 16:
-			group = "northwind/comms"
-		case i < 20:
-			group = "northwind/identity"
-		case i < 24:
-			group = "northwind/ops"
-		case i < 28:
-			group = "northwind/observability"
-		case i < 32:
-			group = "northwind/clients"
-		default:
-			group = "northwind/platform"
-		}
-		path := group + "/" + name
-		projects = append(projects, snapshot.Project{
-			ID:            int64(10 + i),
-			Path:          path,
-			Name:          name,
-			DefaultBranch: "main",
-			CIConfigPath:  ".gitlab-ci.yml",
-			WebURL:        "https://gitlab.example.com/" + path,
-			Archived:      name == "chaos-labs",
-		})
-	}
-
-	var files []snapshot.File
-	var edges []snapshot.Edge
-
-	// Template repo files
-	tplFiles := []struct {
-		path string
-		jobs []snapshot.Job
-	}{
-		{".gitlab-ci.yml", []snapshot.Job{{Name: "lint-templates", Stage: "test"}}},
-		{"templates/go-test.yml", []snapshot.Job{
-			{Name: ".go-cache", Hidden: true, Stage: "build"},
-			{Name: ".go-test", Hidden: true, Stage: "test", Extends: []string{".go-cache"}},
-			{Name: "go-unit", Stage: "test", Extends: []string{".go-test"}},
-		}},
-		{"templates/go-lint.yml", []snapshot.Job{
-			{Name: ".golangci", Hidden: true, Stage: "test"},
-			{Name: "lint", Stage: "test", Extends: []string{".golangci"}},
-		}},
-		{"templates/node-build.yml", []snapshot.Job{
-			{Name: ".node-setup", Hidden: true},
-			{Name: "build", Stage: "build", Extends: []string{".node-setup"}},
-			{Name: "test", Stage: "test", Extends: []string{".node-setup"}},
-		}},
-		{"templates/docker-build.yml", []snapshot.Job{
-			{Name: ".docker-base", Hidden: true},
-			{Name: "docker-build", Stage: "build", Extends: []string{".docker-base"}},
-			{Name: "docker-scan", Stage: "test", Extends: []string{".docker-base"}, References: []string{".docker-base/variables"}},
-		}},
-		{"templates/deploy-helm.yml", []snapshot.Job{
-			{Name: ".helm-deploy", Hidden: true, Stage: "deploy"},
-			{Name: "deploy-staging", Stage: "deploy", Extends: []string{".helm-deploy"}},
-			{Name: "deploy-prod", Stage: "deploy", Extends: []string{".helm-deploy"}},
-		}},
-		{"templates/python-test.yml", []snapshot.Job{
-			{Name: ".pytest", Hidden: true},
-			{Name: "pytest", Stage: "test", Extends: []string{".pytest"}},
-		}},
-		{"templates/unused-legacy.yml", []snapshot.Job{
-			{Name: ".legacy-job", Hidden: true},
-			{Name: "legacy-check", Stage: "test"},
-		}},
-		{"templates/rules-gated.yml", []snapshot.Job{
-			{Name: "nightly", Stage: "test"},
-		}},
-	}
-	for _, tf := range tplFiles {
-		key := snapshot.FileKey(tplProj, "main", tf.path)
-		files = append(files, snapshot.File{
-			Key: key, ProjectPath: tplProj, Path: tf.path, Ref: "main", RefKind: "branch",
-			Jobs: tf.jobs, Stages: []string{"build", "test", "deploy"},
-		})
-	}
-	// also a tagged copy of go-test for version spread
-	files = append(files, snapshot.File{
-		Key:         snapshot.FileKey(tplProj, "v1.4.0", "templates/go-test.yml"),
-		ProjectPath: tplProj, Path: "templates/go-test.yml", Ref: "v1.4.0", RefKind: "tag",
-		Jobs: tplFiles[1].jobs,
-	})
-	files = append(files, snapshot.File{
-		Key:         snapshot.FileKey(tplProj, "v1.2.0", "templates/go-test.yml"),
-		ProjectPath: tplProj, Path: "templates/go-test.yml", Ref: "v1.2.0", RefKind: "tag",
-		Jobs: tplFiles[1].jobs,
-	})
-
-	secFiles := []string{"sast.yml", "dependency-scanning.yml", "secret-detection.yml"}
-	for _, p := range secFiles {
-		path := "templates/" + p
-		files = append(files, snapshot.File{
-			Key:         snapshot.FileKey(secProj, "main", path),
-			ProjectPath: secProj, Path: path, Ref: "main", RefKind: "branch",
-			Jobs: []snapshot.Job{{Name: stringsTrimExt(p), Stage: "test", Hidden: false}},
-		})
-	}
-	files = append(files, snapshot.File{
-		Key:         snapshot.FileKey(secProj, "v2.0.0", "templates/secret-detection.yml"),
-		ProjectPath: secProj, Path: "templates/secret-detection.yml", Ref: "v2.0.0", RefKind: "tag",
-		Jobs: []snapshot.Job{{Name: "secret-detection", Stage: "test"}},
-	})
-
-	edgeID := 0
-	addEdge := func(e snapshot.Edge) {
-		edgeID++
-		e.ID = fmt.Sprintf("e%d", edgeID)
-		edges = append(edges, e)
-	}
-
-	// Consumer projects with varied include styles
-	for i, p := range projects {
-		if p.Path == tplProj || p.Path == secProj {
-			continue
-		}
-		ciKey := snapshot.FileKey(p.Path, "main", ".gitlab-ci.yml")
-		jobs := []snapshot.Job{{Name: "pipeline", Stage: "test"}}
-		files = append(files, snapshot.File{
-			Key: ciKey, ProjectPath: p.Path, Path: ".gitlab-ci.yml", Ref: "main", RefKind: "branch",
-			Jobs: jobs, Stages: []string{"build", "test", "deploy"},
-		})
-
-		// Pick templates based on index
-		kind := i % 7
-		switch kind {
-		case 0, 1: // go services — mix pinned and moving
-			ref, pinned, moving, rk := "main", false, true, "branch"
-			if i%3 == 0 {
-				ref, pinned, moving, rk = "v1.4.0", true, false, "tag"
-			} else if i%5 == 0 {
-				ref, pinned, moving, rk = "v1.2.0", true, false, "tag"
-			}
-			toKey := snapshot.FileKey(tplProj, ref, "templates/go-test.yml")
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: toKey, Kind: "project",
-				FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/go-test.yml", ToRef: ref,
-				RefKind: rk, Pinned: pinned, Moving: moving,
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(tplProj, "main", "templates/go-lint.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/go-lint.yml", ToRef: "main",
-				RefKind: "branch", Moving: true,
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(tplProj, "main", "templates/docker-build.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/docker-build.yml", ToRef: "main",
-				RefKind: "branch", Moving: true,
-			})
-		case 2: // node
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(tplProj, "main", "templates/node-build.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/node-build.yml", ToRef: "main",
-				RefKind: "branch", Moving: true,
-			})
-		case 3: // python + component
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(tplProj, "v1.4.0", "templates/python-test.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/python-test.yml", ToRef: "v1.4.0",
-				RefKind: "tag", Pinned: true,
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, Kind: "component", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				Component: compHost + "/sast@~1.0", RefKind: "branch", Moving: true,
-			})
-		case 4: // deploy + security
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(tplProj, "main", "templates/deploy-helm.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/deploy-helm.yml", ToRef: "main",
-				RefKind: "branch", Moving: true,
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(secProj, "main", "templates/sast.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: secProj, ToPath: "templates/sast.yml", ToRef: "main",
-				RefKind: "branch", Moving: true,
-			})
-		case 5: // local include + remote recorded
-			localKey := snapshot.FileKey(p.Path, "main", "ci/local-rules.yml")
-			files = append(files, snapshot.File{
-				Key: localKey, ProjectPath: p.Path, Path: "ci/local-rules.yml", Ref: "main", RefKind: "branch",
-				Jobs: []snapshot.Job{{Name: ".local-hidden", Hidden: true}, {Name: "local-check", Extends: []string{".local-hidden"}}},
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: localKey, Kind: "local",
-				FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: p.Path, ToPath: "ci/local-rules.yml", ToRef: "main", RefKind: "n/a",
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, Kind: "remote", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				RemoteURL: "https://example.com/ci/shared.yml", RefKind: "n/a",
-			})
-		default: // broken + rules-gated + trigger
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/missing.yml", ToRef: "main",
-				RefKind: "branch", Moving: true, Broken: true, Error: "404 Not Found",
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(tplProj, "main", "templates/rules-gated.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/rules-gated.yml", ToRef: "main",
-				RefKind: "branch", Moving: true, Conditional: true, Rules: "if: $NIGHTLY",
-			})
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(tplProj, "main", "templates/docker-build.yml"),
-				Kind: "trigger", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: tplProj, ToPath: "templates/docker-build.yml", ToRef: "main",
-				RefKind: "branch", Moving: true, ConsumerJob: "child-pipeline",
-			})
-		}
-
-		// Many also include secret-detection pinned
-		if i%4 == 1 {
-			addEdge(snapshot.Edge{
-				FromKey: ciKey, ToKey: snapshot.FileKey(secProj, "v2.0.0", "templates/secret-detection.yml"),
-				Kind: "project", FromProject: p.Path, FromPath: ".gitlab-ci.yml", FromRef: "main",
-				ToProject: secProj, ToPath: "templates/secret-detection.yml", ToRef: "v2.0.0",
-				RefKind: "tag", Pinned: true,
-			})
+	for _, c := range candidates {
+		if st, err := os.Stat(c); err == nil && st.IsDir() {
+			return filepath.Abs(c)
 		}
 	}
-
-	// Template repo self-include
-	addEdge(snapshot.Edge{
-		FromKey: snapshot.FileKey(tplProj, "main", ".gitlab-ci.yml"),
-		ToKey:   snapshot.FileKey(tplProj, "main", "templates/go-lint.yml"),
-		Kind:    "local", FromProject: tplProj, FromPath: ".gitlab-ci.yml", FromRef: "main",
-		ToProject: tplProj, ToPath: "templates/go-lint.yml", ToRef: "main", RefKind: "n/a",
-	})
-
-	snap := &snapshot.Snapshot{
-		Version: snapshot.SchemaVersion,
-		Meta: snapshot.Meta{
-			Source:      "demo",
-			BaseURL:     "https://gitlab.example.com",
-			GroupPath:   org,
-			CapturedAt:  time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC),
-			ToolVersion: version.Version,
-		},
-		Projects: projects,
-		Files:    files,
-		Edges:    edges,
-		Warnings: []string{"demo snapshot: invented names only (northwind/*)"},
-	}
-	snap.Finalize()
-	return snap
+	return "", fmt.Errorf("fixtures not found (expected scripts/gen-demo/fixtures)")
 }
 
-func stringsTrimExt(s string) string {
-	for _, ext := range []string{".yml", ".yaml"} {
-		if len(s) > len(ext) && s[len(s)-len(ext):] == ext {
-			return s[:len(s)-len(ext)]
+func mustAbs(p string) string {
+	a, _ := filepath.Abs(p)
+	return a
+}
+
+func buildFromFixtures(root string) (*snapshot.Snapshot, error) {
+	writeConsumerFixtures(root)
+
+	store, projects, err := gitlab.DiscoverWalk(root)
+	if err != nil {
+		return nil, err
+	}
+	// Enrich with realistic web URLs / ids and a few custom CI paths.
+	for i := range projects {
+		p := &projects[i]
+		p.WebURL = "https://gitlab.example.com/" + p.Path
+		p.DefaultBranch = "main"
+		p.ID = int64(i + 1)
+		if strings.HasSuffix(p.Path, "/chaos-labs") {
+			p.Archived = true
 		}
 	}
-	return s
+
+	defaults := map[string]string{}
+	for _, p := range projects {
+		defaults[p.Path] = "main"
+	}
+
+	// Wrap store so project includes at tagged refs resolve to the same fixture content
+	// while RefKind still classifies semver tags as pinned.
+	eng := resolve.NewEngine(&demoFetcher{LocalStore: store}, resolve.Options{
+		KnownVars: map[string]string{
+			"CI_SERVER_URL":  "https://gitlab.example.com",
+			"CI_SERVER_HOST": "gitlab.example.com",
+		},
+		Concurrency:         4,
+		RecordTemplatesOnly: true,
+		DefaultBranches:     defaults,
+	})
+
+	ctx := context.Background()
+	for _, p := range projects {
+		_ = eng.ResolveProject(ctx, p)
+	}
+
+	snap := eng.Snapshot(projects, "demo", "https://gitlab.example.com", "northwind")
+	snap.Meta.CapturedAt = time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	snap.Meta.ToolVersion = version.Version
+	snap.Warnings = append([]string{"demo snapshot: invented names only (northwind/*); generated via real resolver"}, snap.Warnings...)
+	snap.Finalize()
+	return snap, nil
+}
+
+// demoFetcher falls back to main/HEAD working tree for tagged refs so fixtures need no .git.
+type demoFetcher struct {
+	*gitlab.LocalStore
+}
+
+func (d *demoFetcher) Fetch(ctx context.Context, project, filePath, ref string) ([]byte, string, error) {
+	content, sha, err := d.LocalStore.Fetch(ctx, project, filePath, ref)
+	if err == nil {
+		return content, sha, err
+	}
+	if ref != "" && ref != "main" && ref != "HEAD" {
+		return d.LocalStore.Fetch(ctx, project, filePath, "main")
+	}
+	return content, sha, err
+}
+
+func writeConsumerFixtures(root string) {
+	type consumer struct {
+		path string
+		yaml string
+	}
+	tpl := "northwind/ci-templates"
+	sec := "northwind/security-ci"
+	consumers := []consumer{
+		{"northwind/payments/payments-api", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: v1.4.0
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+  - local: /ci/danger-review.yml
+pipeline:
+  stage: test
+  script: ["echo ok"]
+`, tpl, tpl, tpl)},
+		{"northwind/payments/billing-worker", fmt.Sprintf(`include:
+  - project: %s
+    file: /templates/go-test.yml
+    ref: main
+  - project: %s
+    file: templates/go-lint.yml
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+  - project: %s
+    file: templates/secret-detection.yml
+    ref: v2.0.0
+`, tpl, tpl, tpl, sec)},
+		{"northwind/payments/ledger-service", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: v1.2.0
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/payments/fraud-detector", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: main
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/storefront/checkout-web", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+`, tpl)},
+		{"northwind/storefront/merchant-portal", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+  - project: %s
+    file: templates/secret-detection.yml
+    ref: v2.0.0
+`, tpl, sec)},
+		{"northwind/storefront/admin-console", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+`, tpl)},
+		{"northwind/storefront/docs-site", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+`, tpl)},
+		{"northwind/catalog/inventory-api", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/python-test.yml
+    ref: v1.4.0
+  - component: gitlab.example.com/northwind/ci-components/sast@~1.0
+`, tpl)},
+		{"northwind/catalog/catalog-service", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/python-test.yml
+    ref: v1.4.0
+  - component: gitlab.example.com/northwind/ci-components/sast@1.2.0
+`, tpl)},
+		{"northwind/catalog/search-indexer", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/python-test.yml
+    ref: v1.4.0
+`, tpl)},
+		{"northwind/catalog/recommend-engine", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/python-test.yml
+    ref: v1.4.0
+`, tpl)},
+		{"northwind/comms/notify-gateway", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/deploy-helm.yml
+    ref: main
+  - project: %s
+    file: templates/sast.yml
+    ref: main
+`, tpl, sec)},
+		{"northwind/comms/email-relay", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/deploy-helm.yml
+    ref: main
+  - project: %s
+    file: templates/sast.yml
+    ref: main
+  - project: %s
+    file: templates/secret-detection.yml
+    ref: v2.0.0
+`, tpl, sec, sec)},
+		{"northwind/comms/sms-bridge", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/deploy-helm.yml
+    ref: main
+  - project: %s
+    file: templates/sast.yml
+    ref: main
+`, tpl, sec)},
+		{"northwind/comms/push-dispatcher", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/deploy-helm.yml
+    ref: main
+  - project: %s
+    file: templates/sast.yml
+    ref: main
+`, tpl, sec)},
+		{"northwind/identity/auth-service", `include:
+  - local: ./ci/local-rules.yml
+  - remote: https://example.com/ci/shared.yml
+`},
+		{"northwind/identity/session-store", `include:
+  - local: ci/local-rules.yml
+  - remote: https://example.com/ci/shared.yml
+`},
+		{"northwind/identity/identity-ui", `include:
+  - local: ci/local-rules.yml
+`},
+		{"northwind/identity/sso-bridge", `include:
+  - local: ci/local-rules.yml
+`},
+		{"northwind/ops/orders-api", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/rules-gated.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+
+child-pipeline:
+  stage: test
+  trigger:
+    include:
+      - project: %s
+        file: templates/docker-build.yml
+        ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/ops/fulfillment", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/rules-gated.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl)},
+		{"northwind/ops/shipping-tracker", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: v1.4.0
+  - project: %s
+    file: templates/secret-detection.yml
+    ref: v2.0.0
+`, tpl, sec)},
+		{"northwind/ops/returns-desk", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+`, tpl)},
+		{"northwind/observability/analytics-etl", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/python-test.yml
+    ref: v1.4.0
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+`, tpl, tpl)},
+		{"northwind/observability/metrics-collector", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: main
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/observability/log-shipper", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: v1.4.0
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/observability/trace-collector", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: main
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+  - project: %s
+    file: templates/secret-detection.yml
+    ref: v2.0.0
+`, tpl, tpl, tpl, sec)},
+		{"northwind/clients/mobile-android", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+`, tpl)},
+		{"northwind/clients/mobile-ios", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+  - project: %s
+    file: templates/secret-detection.yml
+    ref: v2.0.0
+`, tpl, sec)},
+		{"northwind/clients/partner-sdk", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: v1.2.0
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/clients/cli-tools", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: main
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/platform/infra-terraform", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/deploy-helm.yml
+    ref: main
+  - project: %s
+    file: templates/sast.yml
+    ref: main
+`, tpl, sec)},
+		{"northwind/platform/helm-charts", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/deploy-helm.yml
+    ref: main
+  - project: %s
+    file: templates/sast.yml
+    ref: main
+  - project: %s
+    file: templates/secret-detection.yml
+    ref: v2.0.0
+`, tpl, sec, sec)},
+		{"northwind/platform/runbooks", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+`, tpl)},
+		{"northwind/platform/chaos-labs", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: main
+  - project: %s
+    file: templates/missing-on-purpose.yml
+    ref: main
+`, tpl, tpl)},
+		{"northwind/platform/data-lake", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/python-test.yml
+    ref: v1.4.0
+`, tpl)},
+		{"northwind/platform/feature-flags", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/go-test.yml
+    ref: v1.4.0
+  - project: %s
+    file: templates/go-lint.yml
+    ref: main
+  - project: %s
+    file: templates/docker-build.yml
+    ref: main
+`, tpl, tpl, tpl)},
+		{"northwind/platform/ab-platform", fmt.Sprintf(`include:
+  - project: %s
+    file: templates/node-build.yml
+    ref: main
+  - template: Jobs/Code-Quality.gitlab-ci.yml
+`, tpl)},
+	}
+
+	localRules := `.local-hidden:
+  script: ["echo hidden"]
+
+local-check:
+  extends: [.local-hidden]
+  script: ["echo local"]
+`
+	danger := `danger-review:
+  stage: test
+  script: ["echo danger"]
+`
+
+	for _, c := range consumers {
+		dir := filepath.Join(root, filepath.FromSlash(c.path))
+		_ = os.MkdirAll(dir, 0o755)
+		_ = os.WriteFile(filepath.Join(dir, ".gitlab-ci.yml"), []byte(c.yaml), 0o644)
+		if strings.Contains(c.yaml, "ci/local-rules.yml") || strings.Contains(c.yaml, "./ci/local-rules.yml") {
+			_ = os.MkdirAll(filepath.Join(dir, "ci"), 0o755)
+			_ = os.WriteFile(filepath.Join(dir, "ci", "local-rules.yml"), []byte(localRules), 0o644)
+		}
+		if strings.Contains(c.yaml, "danger-review.yml") {
+			_ = os.MkdirAll(filepath.Join(dir, "ci"), 0o755)
+			_ = os.WriteFile(filepath.Join(dir, "ci", "danger-review.yml"), []byte(danger), 0o644)
+		}
+	}
 }

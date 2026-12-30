@@ -17,6 +17,8 @@ type ReportData struct {
 	BaseURL     string `json:"base_url,omitempty"`
 	GroupPath   string `json:"group_path,omitempty"`
 	CapturedAt  string `json:"captured_at,omitempty"`
+	Partial     bool   `json:"partial,omitempty"`
+	PartialReason string `json:"partial_reason,omitempty"`
 
 	ProjectCount   int `json:"project_count"`
 	FileCount      int `json:"file_count"`
@@ -85,6 +87,8 @@ func Build(snap *snapshot.Snapshot, rep *audit.Report) *ReportData {
 		Source:         snap.Meta.Source,
 		BaseURL:        snap.Meta.BaseURL,
 		GroupPath:      snap.Meta.GroupPath,
+		Partial:        snap.Meta.Partial,
+		PartialReason:  snap.Meta.PartialReason,
 		ProjectCount:   len(snap.Projects),
 		FileCount:      len(snap.Files),
 		EdgeCount:      len(snap.Edges),
@@ -117,6 +121,16 @@ func normalizeEdges(d *ReportData) {
 			brokenFiles[f.Key] = f.Error
 		}
 	}
+	noCI := map[string]bool{}
+	forbidden := map[string]bool{}
+	for _, f := range d.Files {
+		if f.NoCI {
+			noCI[f.Key] = true
+		}
+		if f.Forbidden {
+			forbidden[f.Key] = true
+		}
+	}
 	for i := range d.Edges {
 		e := &d.Edges[i]
 		if project, ref, path, ok := snapshot.ParseFileKey(e.FromKey); ok {
@@ -130,9 +144,12 @@ func normalizeEdges(d *ReportData) {
 				e.FromRef = ref
 			}
 		}
-		if msg, ok := brokenFiles[e.ToKey]; ok && !e.Broken {
-			e.Broken = true
-			e.Error = msg
+		// Never treat missing default CI / 403 as broken include edges.
+		if !noCI[e.ToKey] && !forbidden[e.ToKey] {
+			if msg, ok := brokenFiles[e.ToKey]; ok && !e.Broken {
+				e.Broken = true
+				e.Error = msg
+			}
 		}
 		if e.Moving {
 			d.MovingIncludes++

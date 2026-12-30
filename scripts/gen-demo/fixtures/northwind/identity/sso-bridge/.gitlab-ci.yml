@@ -1,0 +1,2 @@
+include:
+  - local: ci/local-rules.yml

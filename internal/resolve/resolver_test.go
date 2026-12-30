@@ -19,6 +19,7 @@ func (m *memFetcher) key(project, path, ref string) string {
 }
 
 func (m *memFetcher) Fetch(_ context.Context, project, filePath, ref string) ([]byte, string, error) {
+	filePath = NormalizeRepoPath(filePath)
 	k := m.key(project, filePath, ref)
 	c, ok := m.files[k]
 	if !ok {
@@ -26,7 +27,7 @@ func (m *memFetcher) Fetch(_ context.Context, project, filePath, ref string) ([]
 		k2 := m.key(project, filePath, "HEAD")
 		c, ok = m.files[k2]
 		if !ok {
-			return nil, "", fmt.Errorf("404 %s", k)
+			return nil, "", ErrNotFound(fmt.Sprintf("404 %s", k))
 		}
 	}
 	return []byte(c), "sha", nil

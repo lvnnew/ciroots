@@ -24,6 +24,7 @@ func newScanCmd() *cobra.Command {
 		archived    bool
 		concurrency int
 		fetchRemote bool
+		timeout     time.Duration
 	)
 
 	cmd := &cobra.Command{
@@ -32,6 +33,7 @@ func newScanCmd() *cobra.Command {
 		Example: `  ciroots scan --group acme/platform -o snapshot.json
   ciroots scan --project acme/api --project acme/web -o snapshot.json
   ciroots scan --local ./checkouts -o snapshot.json
+  ciroots scan --group acme --timeout 10m -o snap.json
   CIROOTS_TOKEN=glpat-… CIROOTS_URL=https://gitlab.example.com ciroots scan --group acme -o snap.json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if outPath == "" {
@@ -58,10 +60,9 @@ func newScanCmd() *cobra.Command {
 				ctx = context.Background()
 			}
 			start := time.Now()
+			// Progress always goes to stderr (no -v required) so large-group scans stay usable.
 			progress := func(msg string) {
-				if flagVerbose {
-					_, _ = fmt.Fprintln(os.Stdout, output.Muted(outOpts(), msg))
-				}
+				_, _ = fmt.Fprintln(os.Stderr, msg)
 			}
 			snap, err := scan.Run(ctx, scan.Options{
 				BaseURL:         baseURL,
@@ -73,6 +74,7 @@ func newScanCmd() *cobra.Command {
 				LocalDir:        localDir,
 				FetchRemotes:    fetchRemote,
 				Progress:        progress,
+				Timeout:         timeout,
 			})
 			if err != nil {
 				return err
@@ -81,11 +83,16 @@ func newScanCmd() *cobra.Command {
 				return err
 			}
 			o := outOpts()
-			output.Summary(o, fmt.Sprintf(
+			summary := fmt.Sprintf(
 				"wrote %s  projects=%d files=%d edges=%d warnings=%d  (%s)",
 				outPath, snap.Meta.ProjectN, snap.Meta.FileN, snap.Meta.EdgeN, len(snap.Warnings),
 				time.Since(start).Round(time.Millisecond),
-			))
+			)
+			if snap.Meta.Partial {
+				summary += "  PARTIAL: " + snap.Meta.PartialReason
+				_, _ = fmt.Fprintln(os.Stderr, "warning: partial snapshot —", snap.Meta.PartialReason)
+			}
+			output.Summary(o, summary)
 			if flagVerbose && len(snap.Warnings) > 0 {
 				for _, w := range snap.Warnings {
 					_, _ = fmt.Fprintln(os.Stdout, "warn:", w)
@@ -104,6 +111,7 @@ func newScanCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&archived, "archived", false, "include archived projects")
 	cmd.Flags().IntVar(&concurrency, "concurrency", 8, "bounded concurrent API fetches")
 	cmd.Flags().BoolVar(&fetchRemote, "fetch-remote", false, "fetch remote: includes (off by default)")
+	cmd.Flags().DurationVar(&timeout, "timeout", 0, "overall scan timeout (e.g. 10m); on expiry writes a partial snapshot")
 
 	_ = strings.TrimSpace
 	return cmd

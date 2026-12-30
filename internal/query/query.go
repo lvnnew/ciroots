@@ -325,18 +325,15 @@ func buildChain(idx *snapshot.Index, from, to string) []string {
 	if found < 0 {
 		return []string{from, to}
 	}
-	var rev []string
+	// Walk prev from consumer (from) back toward target (to) → already consumer→target.
+	var chain []string
 	for i := found; i >= 0; i = queue[i].prev {
-		rev = append(rev, queue[i].key)
+		chain = append(chain, queue[i].key)
 		if queue[i].prev < 0 {
 			break
 		}
 	}
-	// reverse
-	for i, j := 0, len(rev)-1; i < j; i, j = i+1, j-1 {
-		rev[i], rev[j] = rev[j], rev[i]
-	}
-	return rev
+	return chain
 }
 
 func transitiveConsumers(idx *snapshot.Index, targetKey string) []Usage {
