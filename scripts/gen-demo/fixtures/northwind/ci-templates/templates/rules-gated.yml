@@ -1,0 +1,5 @@
+nightly:
+  stage: test
+  script: ["echo nightly"]
+  rules:
+    - if: $NIGHTLY

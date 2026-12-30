@@ -1,0 +1,25 @@
+# FAQ
+
+### Is ciroots affiliated with GitLab?
+
+No. Apache-2.0 community tool. Works with gitlab.com and self-managed via the public REST API.
+
+### Do I need a token?
+
+For `scan` against GitLab: yes, `read_api`. For offline commands on a snapshot or `demo`: no. Anonymous read of public projects may work without a token but is rate-limited.
+
+### Are secrets stored in the snapshot?
+
+No. `variables:` values are ignored during parse. Only structural data (includes, jobs, extends, reference targets, input keys) is kept.
+
+### What include types are supported?
+
+`local` (incl. globs), `project`+`file`+`ref`, `template`, `component` (recorded), `remote` (recorded, not fetched by default), `trigger:include`, `spec:inputs` keys, `include:rules` marked conditional. Cycles and depth limits are detected. `!reference` and YAML anchors are tolerated.
+
+### Why is a consumer missing?
+
+Scan only sees projects you can read. Archived projects are skipped unless `--archived`. Unresolved `$variables` in include paths are recorded but not guessed.
+
+### What does scan exit code 3 mean?
+
+A **partial** snapshot was written (`timeout`, `interrupted`, or `rate_limited`). Incomplete files are `not_scanned`, not HIGH broken includes. Set `CIROOTS_TOKEN` if anonymous gitlab.com rate-limits you; use `--timeout` to bound long group scans.

@@ -1,0 +1,15 @@
+.docker-base:
+  variables:
+    IMAGE: "$CI_REGISTRY_IMAGE"
+
+docker-build:
+  stage: build
+  extends: [.docker-base]
+  script: ["docker build -t $IMAGE ."]
+
+docker-scan:
+  stage: test
+  extends: [.docker-base]
+  script:
+    - !reference [.docker-base, variables]
+    - echo scan

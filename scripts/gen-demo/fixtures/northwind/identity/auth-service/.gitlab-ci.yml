@@ -1,0 +1,3 @@
+include:
+  - local: ./ci/local-rules.yml
+  - remote: https://example.com/ci/shared.yml

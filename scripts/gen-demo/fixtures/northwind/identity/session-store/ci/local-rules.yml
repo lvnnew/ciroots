@@ -1,0 +1,6 @@
+.local-hidden:
+  script: ["echo hidden"]
+
+local-check:
+  extends: [.local-hidden]
+  script: ["echo local"]

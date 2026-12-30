@@ -1,0 +1,6 @@
+.pytest:
+  script: ["pytest -q"]
+
+pytest:
+  stage: test
+  extends: [.pytest]

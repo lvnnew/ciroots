@@ -1,0 +1,7 @@
+include:
+  - project: northwind/ci-templates
+    file: templates/node-build.yml
+    ref: main
+  - project: northwind/security-ci
+    file: templates/secret-detection.yml
+    ref: v2.0.0

@@ -1,0 +1,4 @@
+stages: [test]
+
+include:
+  - local: templates/sast.yml

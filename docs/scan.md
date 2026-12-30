@@ -1,0 +1,53 @@
+# scan
+
+Fetch CI configs across a group (or project list) and write an offline JSON snapshot. All other commands read the snapshot — no API needed after scan.
+
+## Live example
+
+```bash
+export CIROOTS_TOKEN=glpat-…   # scope: read_api
+export CIROOTS_URL=https://gitlab.com
+
+ciroots scan --group northwind -o snapshot.json -v
+# wrote snapshot.json  projects=41 files=68 edges=97 …
+
+ciroots scan --project northwind/ci-templates --project northwind/payments/payments-api -o snap.json
+ciroots scan --local ./checkouts -o snap.json
+```
+
+## Flags
+
+| Flag | Meaning |
+|------|---------|
+| `--group` | Group path; includes subgroups; paginated |
+| `--project` | Repeatable `path_with_namespace` |
+| `--local` | Directory of git checkouts (offline) |
+| `--url` / `CIROOTS_URL` | GitLab base URL (self-managed or gitlab.com) |
+| `--token` / `CIROOTS_TOKEN` | Personal/project/group access token |
+| `--archived` | Include archived projects |
+| `--concurrency` | Bounded parallel fetches (default 8) |
+| `--fetch-remote` | Also download `remote:` includes (off by default) |
+| `--timeout` | Overall deadline (e.g. `10m`); on expiry writes a **partial** snapshot |
+| `-o` | Output path (default `snapshot.json`) |
+
+Respects custom `ci_config_path` and rate-limit headers.
+
+### Rate limits (HTTP 429)
+
+Progress prints a single notice with the `Retry-After` wait. If that wait exceeds ~1 minute (or the remaining `--timeout`), scan stops instead of hanging:
+
+- **While listing projects** — fails with a message to set `CIROOTS_TOKEN` for a higher quota
+- **While fetching files** — writes a **partial** snapshot (`meta.partial_reason: rate_limited`)
+
+### Partial snapshots & exit codes
+
+| Exit | Meaning |
+|------|---------|
+| `0` | Complete snapshot written |
+| `1` | Hard failure (no usable snapshot, or listing rate-limited) |
+| `2` | `--fail-on` threshold hit (audit) |
+| `3` | Partial snapshot written (`timeout` / `interrupted` / `rate_limited`) |
+
+Files cut off by timeout/interrupt/rate limit are marked `not_scanned` (not `broken`) and are excluded from HIGH broken-include findings. Audit / who-uses / impact / HTML show a partial banner.
+
+**Privacy:** variable *values* and secrets from CI YAML are never stored — only structure (jobs, includes, extends, `!reference` targets, input *keys*).

@@ -1,0 +1,7 @@
+include:
+  - project: northwind/ci-templates
+    file: templates/deploy-helm.yml
+    ref: main
+  - project: northwind/security-ci
+    file: templates/sast.yml
+    ref: main
