@@ -189,45 +189,71 @@ func ExampleJob() string {
 #
 # CI/CD variables (masked; CIROOTS_TOKEN must not be "Protected", otherwise
 # merge request pipelines from unprotected branches cannot read it):
-#   CIROOTS_TOKEN       api scope, needed to write the MR note
-#   CIROOTS_SCAN_TOKEN  optional read_api token for the scan job
+#   CIROOTS_TOKEN          api scope, needed to write the MR note
+#   CIROOTS_SCAN_TOKEN     optional read_api token for the scan job
+#   CIROOTS_DOWNLOAD_BASE  optional; default GitHub releases URL (override to serve a local build)
 # The scan token must be able to read every consumer project.
+# Jobs omit stage so they work with custom stages lists (or use stage: .pre).
 
 .ciroots:
   image:
     name: alpine:3.21
+  stage: .pre
   variables:
     CIROOTS_VERSION: "` + exampleVersion + `"
     CIROOTS_URL: $CI_SERVER_URL
+    CIROOTS_DOWNLOAD_BASE: "https://github.com/lvnnew/ciroots/releases/download/v${CIROOTS_VERSION}"
   before_script:
     - apk add --no-cache curl ca-certificates
-    - curl -fsSL "https://github.com/lvnnew/ciroots/releases/download/v${CIROOTS_VERSION}/ciroots_${CIROOTS_VERSION}_linux_amd64.tar.gz" | tar xz -C /usr/local/bin ciroots
+    - |
+      set -e
+      case "$(uname -m)" in
+        x86_64|amd64) ARCH=amd64 ;;
+        aarch64|arm64) ARCH=arm64 ;;
+        *) echo "ciroots: unsupported arch $(uname -m) (need amd64 or arm64)" >&2; exit 1 ;;
+      esac
+      ARCHIVE="ciroots_${CIROOTS_VERSION}_linux_${ARCH}.tar.gz"
+      SUMS="ciroots_${CIROOTS_VERSION}_checksums.txt"
+      curl -fsSL "${CIROOTS_DOWNLOAD_BASE}/${ARCHIVE}" -o "/tmp/${ARCHIVE}" \
+        || { echo "ciroots: download failed ${CIROOTS_DOWNLOAD_BASE}/${ARCHIVE}" >&2; exit 1; }
+      curl -fsSL "${CIROOTS_DOWNLOAD_BASE}/${SUMS}" -o "/tmp/${SUMS}" \
+        || { echo "ciroots: checksums download failed ${CIROOTS_DOWNLOAD_BASE}/${SUMS}" >&2; exit 1; }
+      (cd /tmp && grep -F " ${ARCHIVE}" "${SUMS}" | sha256sum -c -) \
+        || { echo "ciroots: checksum mismatch for ${ARCHIVE}" >&2; exit 1; }
+      mkdir -p /usr/local/bin
+      tar xz -C /usr/local/bin -f "/tmp/${ARCHIVE}" ciroots
+      chmod +x /usr/local/bin/ciroots
+      command -v ciroots >/dev/null || { echo "ciroots: binary not on PATH after install" >&2; exit 1; }
+      ciroots version
 
 # Scans on default-branch pipelines, including pipeline schedules (add one to
-# keep the snapshot fresh). Every such pipeline carries snapshot.json.
+# keep the snapshot fresh). Artifacts last 30 days.
 ciroots-snapshot:
   extends: .ciroots
-  stage: test
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - ciroots scan --group "$CI_PROJECT_ROOT_NAMESPACE" --token "${CIROOTS_SCAN_TOKEN:-$CIROOTS_TOKEN}" -o snapshot.json
   artifacts:
     paths: [snapshot.json]
-    expire_in: 1 week
+    expire_in: 30 days
 
-# Reuses that snapshot, then creates or updates one MR note.
+# Prefers the scheduled/default-branch snapshot; falls back to a fresh scan.
 ciroots-impact:
   extends: .ciroots
-  stage: test
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - |
-      curl -fsSL --header "JOB-TOKEN: $CI_JOB_TOKEN" -o snapshot.json \
+      set -e
+      if curl -fsSL --header "JOB-TOKEN: $CI_JOB_TOKEN" -o snapshot.json \
         "$CI_API_V4_URL/projects/$CI_PROJECT_ID/jobs/artifacts/$CI_DEFAULT_BRANCH/raw/snapshot.json?job=ciroots-snapshot"
-    # Without a snapshot job, replace the download above with a scan per MR:
-    # - ciroots scan --group "$CI_PROJECT_ROOT_NAMESPACE" -o snapshot.json
+      then
+        echo "using snapshot artifact from $CI_DEFAULT_BRANCH"
+      else
+        echo "snapshot artifact missing/expired — scanning now" >&2
+        ciroots scan --group "$CI_PROJECT_ROOT_NAMESPACE" --token "${CIROOTS_SCAN_TOKEN:-$CIROOTS_TOKEN}" -o snapshot.json
+      fi
     - |
       ciroots impact -s snapshot.json \
         --project "$CI_PROJECT_PATH" \

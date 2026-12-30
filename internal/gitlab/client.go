@@ -404,51 +404,6 @@ func (c *Client) Compare(ctx context.Context, project, from, to string) ([]strin
 	return paths, nil
 }
 
-// LintCI validates a CI config via GitLab CI lint API.
-func (c *Client) LintCI(ctx context.Context, project, content, ref string) (valid bool, errors []string, err error) {
-	encProj := url.PathEscape(project)
-	payload := map[string]any{
-		"content": content,
-		"dry_run": true,
-	}
-	if ref != "" {
-		payload["ref"] = ref
-	}
-	raw, _ := json.Marshal(payload)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.apiURL("/projects/"+encProj+"/ci/lint", nil), strings.NewReader(string(raw)))
-	if err != nil {
-		return false, nil, err
-	}
-	if c.Token != "" {
-		req.Header.Set("PRIVATE-TOKEN", c.Token)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", c.UserAgent)
-	resp, err := c.HTTP.Do(req)
-	if err != nil {
-		return false, nil, err
-	}
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
-	_ = resp.Body.Close()
-	if readErr != nil {
-		return false, nil, readErr
-	}
-	if resp.StatusCode >= 400 {
-		return false, nil, &APIError{Status: resp.StatusCode, Body: string(body), Path: "/ci/lint"}
-	}
-	var out struct {
-		Valid  bool  `json:"valid"`
-		Errors []any `json:"errors"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return false, nil, err
-	}
-	for _, e := range out.Errors {
-		errors = append(errors, fmt.Sprint(e))
-	}
-	return out.Valid, errors, nil
-}
-
 // GetRefKind classifies a ref via repository commits/tags APIs (best-effort).
 func (c *Client) GetRefKind(ctx context.Context, project, ref string) (kind string, sha string, err error) {
 	if looksLikeSHA(ref) {
