@@ -56,10 +56,65 @@ func TestAuditFindings(t *testing.T) {
 			t.Fatalf("missing rule %s in %#v", want, rules)
 		}
 	}
+	// NotScanned must not become HIGH broken-include.
+	snap.Files = append(snap.Files, snapshot.File{
+		Key:         snapshot.FileKey("acme/cut", "main", ".gitlab-ci.yml"),
+		ProjectPath: "acme/cut", Path: ".gitlab-ci.yml", Ref: "main",
+		NotScanned: true, Error: "not scanned: timeout",
+	})
+	rep2 := Run(snap)
+	for _, f := range rep2.Findings {
+		if f.Rule == "broken-include" && f.Project == "acme/cut" {
+			t.Fatal("not_scanned must not be broken-include")
+		}
+	}
+	// Unpinned findings are grouped (one row for same target@ref).
+	unpinned := 0
+	for _, f := range rep.Findings {
+		if f.Rule == "unpinned-include" {
+			unpinned++
+			if !contains(f.Message, "consumer") {
+				t.Fatalf("grouped message: %s", f.Message)
+			}
+		}
+	}
+	if unpinned != 1 {
+		t.Fatalf("want 1 grouped unpinned, got %d", unpinned)
+	}
 	if !rep.FailOn("high") {
 		t.Fatal("expected fail on high")
 	}
 	if rep.FailOn("critical") {
 		t.Fatal("no critical")
+	}
+}
+
+func contains(s, sub string) bool {
+	return len(s) >= len(sub) && (s == sub || stringIndex(s, sub) >= 0)
+}
+func stringIndex(s, sub string) int {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return i
+		}
+	}
+	return -1
+}
+
+func TestAuditIgnoresGitLabTemplatesAsUnpinned(t *testing.T) {
+	snap := &snapshot.Snapshot{
+		Version: snapshot.SchemaVersion,
+		Edges: []snapshot.Edge{{
+			ID: "1", Kind: "template", FromProject: "acme/app", FromPath: ".gitlab-ci.yml",
+			ToProject: "gitlab-org/gitlab", ToPath: "lib/gitlab/ci/templates/Jobs/Code-Quality.gitlab-ci.yml",
+			ToRef: "master", Moving: false, RefKind: "template",
+			Extra: map[string]string{"template": "Jobs/Code-Quality.gitlab-ci.yml", "gitlab_template": "1"},
+		}},
+	}
+	rep := Run(snap)
+	for _, f := range rep.Findings {
+		if f.Rule == "unpinned-include" {
+			t.Fatalf("template should not be unpinned: %+v", f)
+		}
 	}
 }

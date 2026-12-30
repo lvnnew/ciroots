@@ -46,21 +46,25 @@ func TestAnalyzeFiles(t *testing.T) {
 	}
 }
 
-func TestAnalyzeDedupeKeepsRefs(t *testing.T) {
+func TestAnalyzeDedupeKeepsRefsAndLocalCounts(t *testing.T) {
 	appKey := snapshot.FileKey("acme/app", "main", ".gitlab-ci.yml")
 	webKey := snapshot.FileKey("acme/web", "main", ".gitlab-ci.yml")
+	libKey := snapshot.FileKey("acme/lib", "v1.0.0", "ci/extra.yml")
 	tplMain := snapshot.FileKey("acme/templates", "main", "t.yml")
 	tplTag := snapshot.FileKey("acme/templates", "v1.2.0", "t.yml")
+	tplLocal := snapshot.FileKey("acme/lib", "v1.0.0", "t.yml")
 	snap := &snapshot.Snapshot{
 		Version: snapshot.SchemaVersion,
 		Projects: []snapshot.Project{
-			{Path: "acme/templates"}, {Path: "acme/app"}, {Path: "acme/web"},
+			{Path: "acme/templates"}, {Path: "acme/app"}, {Path: "acme/web"}, {Path: "acme/lib"},
 		},
 		Files: []snapshot.File{
 			{Key: tplMain, ProjectPath: "acme/templates", Path: "t.yml", Ref: "main"},
 			{Key: tplTag, ProjectPath: "acme/templates", Path: "t.yml", Ref: "v1.2.0"},
+			{Key: tplLocal, ProjectPath: "acme/lib", Path: "t.yml", Ref: "v1.0.0"},
 			{Key: appKey, ProjectPath: "acme/app", Path: ".gitlab-ci.yml", Ref: "main"},
 			{Key: webKey, ProjectPath: "acme/web", Path: ".gitlab-ci.yml", Ref: "main"},
+			{Key: libKey, ProjectPath: "acme/lib", Path: "ci/extra.yml", Ref: "v1.0.0"},
 		},
 		Edges: []snapshot.Edge{
 			{ID: "e1", FromKey: appKey, ToKey: tplMain, Kind: "project",
@@ -72,6 +76,10 @@ func TestAnalyzeDedupeKeepsRefs(t *testing.T) {
 			{ID: "e3", FromKey: webKey, ToKey: tplMain, Kind: "project",
 				FromProject: "acme/web", FromPath: ".gitlab-ci.yml",
 				ToProject: "acme/templates", ToPath: "t.yml", ToRef: "main", Moving: true, RefKind: "branch"},
+			// Local include of t.yml inside a tagged file — neither pinned nor moving.
+			{ID: "e4", FromKey: libKey, ToKey: tplLocal, Kind: "local",
+				FromProject: "acme/lib", FromPath: "ci/extra.yml",
+				ToProject: "acme/lib", ToPath: "t.yml", ToRef: "v1.0.0", RefKind: "n/a"},
 		},
 	}
 	res, err := Analyze(context.Background(), snap, Options{
@@ -80,13 +88,28 @@ func TestAnalyzeDedupeKeepsRefs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Affected) != 3 {
-		t.Fatalf("want affected=3 got %d %+v", len(res.Affected), res.Affected)
+	// who-uses for acme/templates:t.yml finds project includes; local same-path under acme/lib
+	// is a different project — use changed file lookup that matches path only via WhoUses.
+	// For this test, also analyze lib project local.
+	res2, err := Analyze(context.Background(), snap, Options{
+		Project: "acme/lib", ChangedFiles: []string{"t.yml"},
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if res.Moving != 2 || res.Pinned != 1 {
-		t.Fatalf("want moving=2 pinned=1 got moving=%d pinned=%d", res.Moving, res.Pinned)
+	// Combine: 3 from templates project + 1 local from lib
+	totalAffected := len(res.Affected) + len(res2.Affected)
+	totalMoving := res.Moving + res2.Moving
+	totalPinned := res.Pinned + res2.Pinned
+	totalLocal := res.Local + res2.Local
+	if totalAffected != 4 || totalMoving != 2 || totalPinned != 1 || totalLocal != 1 {
+		t.Fatalf("want affected=4 moving=2 pinned=1 local=1; got a=%d m=%d p=%d l=%d res=%+v res2=%+v",
+			totalAffected, totalMoving, totalPinned, totalLocal, res, res2)
 	}
-	if res.Moving+res.Pinned != len(res.Affected) {
-		t.Fatalf("counts must add up: moving+pinned=%d affected=%d", res.Moving+res.Pinned, len(res.Affected))
+	if totalMoving+totalPinned+totalLocal != totalAffected {
+		t.Fatal("counts must add up")
+	}
+	if pinLabel(false, false, "n/a", "local") != "local" {
+		t.Fatal(pinLabel(false, false, "n/a", "local"))
 	}
 }

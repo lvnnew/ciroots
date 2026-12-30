@@ -1,7 +1,7 @@
 include:
   - project: northwind/ci-templates
     file: templates/deploy-helm.yml
-    ref: main
+    ref: v1.4.0
   - project: northwind/security-ci
     file: templates/sast.yml
-    ref: main
+    ref: v2.0.0

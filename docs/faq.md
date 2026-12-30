@@ -19,3 +19,7 @@ No. `variables:` values are ignored during parse. Only structural data (includes
 ### Why is a consumer missing?
 
 Scan only sees projects you can read. Archived projects are skipped unless `--archived`. Unresolved `$variables` in include paths are recorded but not guessed.
+
+### What does scan exit code 3 mean?
+
+A **partial** snapshot was written (`timeout`, `interrupted`, or `rate_limited`). Incomplete files are `not_scanned`, not HIGH broken includes. Set `CIROOTS_TOKEN` if anonymous gitlab.com rate-limits you; use `--timeout` to bound long group scans.

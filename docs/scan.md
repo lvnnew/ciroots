@@ -27,8 +27,27 @@ ciroots scan --local ./checkouts -o snap.json
 | `--archived` | Include archived projects |
 | `--concurrency` | Bounded parallel fetches (default 8) |
 | `--fetch-remote` | Also download `remote:` includes (off by default) |
+| `--timeout` | Overall deadline (e.g. `10m`); on expiry writes a **partial** snapshot |
 | `-o` | Output path (default `snapshot.json`) |
 
-Respects custom `ci_config_path`, rate-limit headers, and retries on 429/5xx.
+Respects custom `ci_config_path` and rate-limit headers.
+
+### Rate limits (HTTP 429)
+
+Progress prints a single notice with the `Retry-After` wait. If that wait exceeds ~1 minute (or the remaining `--timeout`), scan stops instead of hanging:
+
+- **While listing projects** — fails with a message to set `CIROOTS_TOKEN` for a higher quota
+- **While fetching files** — writes a **partial** snapshot (`meta.partial_reason: rate_limited`)
+
+### Partial snapshots & exit codes
+
+| Exit | Meaning |
+|------|---------|
+| `0` | Complete snapshot written |
+| `1` | Hard failure (no usable snapshot, or listing rate-limited) |
+| `2` | `--fail-on` threshold hit (audit) |
+| `3` | Partial snapshot written (`timeout` / `interrupted` / `rate_limited`) |
+
+Files cut off by timeout/interrupt/rate limit are marked `not_scanned` (not `broken`) and are excluded from HIGH broken-include findings. Audit / who-uses / impact / HTML show a partial banner.
 
 **Privacy:** variable *values* and secrets from CI YAML are never stored — only structure (jobs, includes, extends, `!reference` targets, input *keys*).

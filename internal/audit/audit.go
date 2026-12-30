@@ -69,44 +69,100 @@ func Run(snap *snapshot.Snapshot) *Report {
 }
 
 func unpinnedIncludes(snap *snapshot.Snapshot) []Finding {
-	var out []Finding
-	n := 0
+	type groupKey struct {
+		project, path, ref string
+	}
+	type group struct {
+		count     int
+		consumers []string
+		refKind   string
+		sample    snapshot.Edge
+	}
+	groups := map[groupKey]*group{}
 	for _, e := range snap.Edges {
+		if e.Kind == "template" || (e.Extra != nil && e.Extra["gitlab_template"] == "1") {
+			continue
+		}
 		if e.Kind != "project" && e.Kind != "component" && e.Kind != "trigger" {
 			continue
 		}
-		if e.Pinned || !e.Moving {
-			if e.RefKind == "tag" || e.RefKind == "sha" {
-				continue
-			}
-			if !e.Moving {
-				continue
-			}
+		if !e.Moving || e.Pinned {
+			continue
 		}
 		if e.ToProject == "" && e.Component == "" {
 			continue
 		}
+		k := groupKey{e.ToProject, e.ToPath, e.ToRef}
+		if e.Component != "" {
+			k = groupKey{e.Component, "", e.ToRef}
+		}
+		g := groups[k]
+		if g == nil {
+			g = &group{refKind: e.RefKind, sample: e}
+			groups[k] = g
+		}
+		g.count++
+		g.consumers = appendUnique(g.consumers, e.FromProject)
+	}
+	var out []Finding
+	n := 0
+	keys := make([]groupKey, 0, len(groups))
+	for k := range groups {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if groups[keys[i]].count != groups[keys[j]].count {
+			return groups[keys[i]].count > groups[keys[j]].count
+		}
+		return keys[i].project+keys[i].path < keys[j].project+keys[j].path
+	})
+	for _, k := range keys {
+		g := groups[k]
 		n++
-		target := includeLabel(e)
+		target := includeLabel(g.sample)
+		base := target
+		if k.path != "" {
+			base = k.path
+			if i := strings.LastIndex(k.path, "/"); i >= 0 {
+				base = k.path[i+1:]
+			}
+		}
+		ref := k.ref
+		if ref == "" {
+			ref = "(default)"
+		}
+		msg := fmt.Sprintf("%d consumers use %s on %s", g.count, base, ref)
+		if g.count == 1 {
+			msg = fmt.Sprintf("1 consumer uses %s on %s", base, ref)
+		}
 		out = append(out, Finding{
 			ID:       fmt.Sprintf("unpinned-%d", n),
 			Rule:     "unpinned-include",
 			Severity: SeverityMedium,
-			Project:  e.FromProject,
-			File:     e.FromPath,
-			Ref:      e.ToRef,
-			Message:  fmt.Sprintf("include of %s follows a moving ref instead of a tag/sha", target),
-			Evidence: fmt.Sprintf("%s @ %s (%s)", target, e.ToRef, e.RefKind),
+			Project:  k.project,
+			File:     k.path,
+			Ref:      k.ref,
+			Message:  msg,
+			Evidence: fmt.Sprintf("%s @ %s (%s); e.g. %s", target, ref, g.refKind, strings.Join(g.consumers[:min(3, len(g.consumers))], ", ")),
 		})
 	}
 	return out
 }
 
 func brokenIncludes(snap *snapshot.Snapshot) []Finding {
+	notScanned := map[string]bool{}
+	for _, f := range snap.Files {
+		if f.NotScanned {
+			notScanned[f.Key] = true
+		}
+	}
 	var out []Finding
 	n := 0
 	for _, e := range snap.Edges {
 		if !e.Broken {
+			continue
+		}
+		if notScanned[e.ToKey] {
 			continue
 		}
 		n++
@@ -129,7 +185,7 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 		})
 	}
 	for _, f := range snap.Files {
-		if f.NoCI || f.Forbidden || f.External {
+		if f.NoCI || f.Forbidden || f.External || f.NotScanned {
 			continue
 		}
 		if !f.Broken {
@@ -148,6 +204,13 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 		})
 	}
 	return out
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 func accessDenied(snap *snapshot.Snapshot) []Finding {
@@ -208,7 +271,7 @@ func unusedTemplateFiles(snap *snapshot.Snapshot) []Finding {
 	var out []Finding
 	n := 0
 	for _, f := range snap.Files {
-		if f.NoCI || f.Forbidden || f.External || f.Broken {
+		if f.NoCI || f.Forbidden || f.External || f.Broken || f.NotScanned {
 			continue
 		}
 		if _, isRoot := roots[f.Key]; isRoot {

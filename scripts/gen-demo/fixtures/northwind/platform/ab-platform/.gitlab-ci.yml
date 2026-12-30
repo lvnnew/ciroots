@@ -1,5 +1,5 @@
 include:
   - project: northwind/ci-templates
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0
   - template: Jobs/Code-Quality.gitlab-ci.yml

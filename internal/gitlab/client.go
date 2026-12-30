@@ -17,16 +17,19 @@ const defaultUserAgent = "ciroots/0.1 (+https://github.com/lvnnew/ciroots)"
 
 // Client is a minimal GitLab REST API client (read_api).
 type Client struct {
-	BaseURL    string // e.g. https://gitlab.com
-	Token      string
-	HTTP       *http.Client
-	UserAgent  string
-	MaxRetries int
-	PerPage    int
+	BaseURL     string // e.g. https://gitlab.com
+	Token       string
+	HTTP        *http.Client
+	UserAgent   string
+	MaxRetries  int
+	PerPage     int
+	MaxRateWait time.Duration // give up if Retry-After exceeds this (default 1m)
+	OnRateLimit func(wait time.Duration)
 
 	mu        sync.Mutex
 	remaining int
 	resetAt   time.Time
+	rateGate  rateLimitGate
 }
 
 func New(baseURL, token string) *Client {
@@ -34,15 +37,26 @@ func New(baseURL, token string) *Client {
 	if baseURL == "" {
 		baseURL = "https://gitlab.com"
 	}
-	return &Client{
-		BaseURL:    baseURL,
-		Token:      token,
-		HTTP:       &http.Client{Timeout: 60 * time.Second},
-		UserAgent:  defaultUserAgent,
-		MaxRetries: 5,
-		PerPage:    100,
-		remaining:  1000,
+	c := &Client{
+		BaseURL:     baseURL,
+		Token:       token,
+		HTTP:        &http.Client{Timeout: 60 * time.Second},
+		UserAgent:   defaultUserAgent,
+		MaxRetries:  5,
+		PerPage:     100,
+		MaxRateWait: DefaultMaxRateWait,
+		remaining:   1000,
 	}
+	c.rateGate.MaxWait = c.MaxRateWait
+	return c
+}
+
+func (c *Client) syncRateGate() {
+	c.rateGate.MaxWait = c.MaxRateWait
+	if c.MaxRateWait <= 0 {
+		c.rateGate.MaxWait = DefaultMaxRateWait
+	}
+	c.rateGate.OnNotice = c.OnRateLimit
 }
 
 func (c *Client) apiURL(path string, q url.Values) string {
@@ -88,11 +102,9 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values) ([]b
 
 		switch {
 		case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == 429:
-			wait := retryAfter(resp.Header, time.Duration(attempt+1)*time.Second)
-			select {
-			case <-ctx.Done():
-				return nil, nil, ctx.Err()
-			case <-time.After(wait):
+			c.syncRateGate()
+			if err := c.rateGate.handle(ctx, resp.Header, path); err != nil {
+				return nil, resp.Header, err
 			}
 			lastErr = fmt.Errorf("rate limited: %s", resp.Status)
 			continue
@@ -128,6 +140,21 @@ func (c *Client) waitRate(ctx context.Context) error {
 	d := time.Until(reset) + 100*time.Millisecond
 	if d < 0 {
 		return nil
+	}
+	c.syncRateGate()
+	c.rateGate.notice(d)
+	max := c.rateGate.maxWait()
+	if deadline, ok := ctx.Deadline(); ok {
+		rem := time.Until(deadline)
+		if rem < 0 {
+			rem = 0
+		}
+		if rem < max {
+			max = rem
+		}
+	}
+	if d > max {
+		return &RateLimitError{RetryAfter: d, Path: "rate-limit-remaining"}
 	}
 	select {
 	case <-ctx.Done():

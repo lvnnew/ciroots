@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -17,6 +18,9 @@ import (
 	"github.com/lvnnew/ciroots/internal/snapshot"
 )
 
+// ExitPartial is the process exit code when a partial snapshot was written.
+const ExitPartial = 3
+
 type Options struct {
 	BaseURL         string
 	Token           string
@@ -29,6 +33,7 @@ type Options struct {
 	FetchRemotes    bool
 	Progress        func(string)
 	Timeout         time.Duration // 0 = no extra timeout beyond ctx
+	MaxRateWait     time.Duration // 0 = gitlab.DefaultMaxRateWait (1m)
 }
 
 func Run(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
@@ -60,6 +65,13 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 		return nil, fmt.Errorf("set CIROOTS_TOKEN / --token, or use --local / --project for public projects")
 	}
 	client := gitlab.New(opts.BaseURL, opts.Token)
+	if opts.MaxRateWait > 0 {
+		client.MaxRateWait = opts.MaxRateWait
+	}
+	client.OnRateLimit = func(wait time.Duration) {
+		opts.Progress(fmt.Sprintf("rate limited by GitLab — Retry-After %s", wait.Round(time.Second)))
+	}
+
 	var glProjects []gitlab.Project
 	var err error
 
@@ -68,16 +80,20 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 		opts.Progress(fmt.Sprintf("listing projects in group %s…", opts.Group))
 		glProjects, err = client.ListGroupProjects(ctx, opts.Group, opts.IncludeArchived)
 		if err != nil {
+			if gitlab.IsRateLimited(err) {
+				return nil, listingRateLimitErr(err)
+			}
 			return nil, fmt.Errorf("list group projects: %w", err)
 		}
 	case len(opts.Projects) > 0:
 		for _, p := range opts.Projects {
 			gp, err := client.GetProject(ctx, p)
 			if err != nil {
+				if gitlab.IsRateLimited(err) {
+					return nil, listingRateLimitErr(err)
+				}
 				return nil, fmt.Errorf("get project %s: %w", p, err)
 			}
-			// Anonymous GET /projects/:id often omits ci_config_path; recover from the
-			// parent group listing which still includes file@group/project forms.
 			if gp.CIConfigPath == "" {
 				if recovered := recoverCIConfigPath(ctx, client, gp.PathWithNamespace); recovered != "" {
 					gp.CIConfigPath = recovered
@@ -122,7 +138,9 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 	var mu sync.Mutex
 	var warnings []string
 	var done atomic.Int64
+	var started sync.Map
 	total := int64(len(projects))
+	var stopReason string
 
 	for _, p := range projects {
 		p := p
@@ -131,9 +149,28 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 				return err
 			}
 			defer sem.Release(1)
+			started.Store(p.Path, true)
 			n := done.Add(1)
 			opts.Progress(fmt.Sprintf("[%d/%d] %s", n, total, p.Path))
 			if err := engine.ResolveProject(gctx, p); err != nil {
+				if gitlab.IsRateLimited(err) {
+					mu.Lock()
+					stopReason = "rate_limited"
+					mu.Unlock()
+					return err
+				}
+				if resolve.IsAbort(err) {
+					mu.Lock()
+					if stopReason == "" {
+						if errors.Is(err, context.DeadlineExceeded) || (gctx.Err() == context.DeadlineExceeded) {
+							stopReason = "timeout"
+						} else {
+							stopReason = "interrupted"
+						}
+					}
+					mu.Unlock()
+					return err
+				}
 				mu.Lock()
 				warnings = append(warnings, fmt.Sprintf("%s: %v", p.Path, err))
 				mu.Unlock()
@@ -146,18 +183,64 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 	snap := engine.Snapshot(projects, "gitlab", strings.TrimRight(opts.BaseURL, "/"), opts.Group)
 	snap.Meta.CapturedAt = time.Now().UTC()
 	snap.Warnings = append(snap.Warnings, warnings...)
-	if waitErr != nil || ctx.Err() != nil {
-		snap.Meta.Partial = true
-		reason := "interrupted"
-		if ctx.Err() == context.DeadlineExceeded {
-			reason = "timeout"
-		} else if waitErr != nil {
-			reason = waitErr.Error()
+
+	partial := waitErr != nil || ctx.Err() != nil || stopReason != ""
+	if partial {
+		reason := stopReason
+		if reason == "" {
+			reason = "interrupted"
+			if ctx.Err() == context.DeadlineExceeded {
+				reason = "timeout"
+			} else if gitlab.IsRateLimited(waitErr) {
+				reason = "rate_limited"
+			} else if waitErr != nil && resolve.IsAbort(waitErr) {
+				if errors.Is(waitErr, context.DeadlineExceeded) {
+					reason = "timeout"
+				}
+			} else if waitErr != nil {
+				reason = waitErr.Error()
+			}
 		}
+		for _, p := range projects {
+			if _, ok := started.Load(p.Path); !ok {
+				engine.MarkProjectNotScanned(p, reason)
+			}
+		}
+		// Rebuild so NotScanned placeholders are included.
+		snap = engine.Snapshot(projects, "gitlab", strings.TrimRight(opts.BaseURL, "/"), opts.Group)
+		snap.Meta.CapturedAt = time.Now().UTC()
+		snap.Warnings = append(snap.Warnings, warnings...)
+		snap.Meta.Partial = true
 		snap.Meta.PartialReason = reason
 		snap.Warnings = append(snap.Warnings, "partial snapshot: "+reason)
+		markIncompleteFiles(snap, reason)
 	}
 	return snap, nil
+}
+
+func listingRateLimitErr(err error) error {
+	wait := gitlab.RateLimitRetryAfter(err).Round(time.Second)
+	return fmt.Errorf("GitLab rate limited while listing projects (Retry-After %s). Set CIROOTS_TOKEN for a higher quota: %w", wait, err)
+}
+
+func markIncompleteFiles(snap *snapshot.Snapshot, reason string) {
+	for i := range snap.Files {
+		f := &snap.Files[i]
+		if f.NotScanned {
+			continue
+		}
+		// Convert abort-flavored broken markers if any slipped through.
+		if f.Broken && (strings.Contains(f.Error, "context canceled") ||
+			strings.Contains(f.Error, "context deadline") ||
+			strings.Contains(f.Error, "rate limited") ||
+			strings.Contains(f.Error, "not scanned")) {
+			f.Broken = false
+			f.NotScanned = true
+			if !strings.HasPrefix(f.Error, "not scanned:") {
+				f.Error = "not scanned: " + reason
+			}
+		}
+	}
 }
 
 func scanLocal(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
@@ -190,17 +273,42 @@ func scanLocal(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 		RecordTemplatesOnly: true,
 		DefaultBranches:     defaults,
 	})
+	var started int
 	for i, p := range projects {
 		if ctx.Err() != nil {
+			reason := "interrupted"
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				reason = "timeout"
+			}
+			for _, rest := range projects[started:] {
+				engine.MarkProjectNotScanned(rest, reason)
+			}
 			snap := engine.Snapshot(projects, "local", "", opts.LocalDir)
 			snap.Meta.CapturedAt = time.Now().UTC()
 			snap.Meta.Partial = true
-			snap.Meta.PartialReason = ctx.Err().Error()
-			snap.Warnings = append(snap.Warnings, "partial snapshot: "+ctx.Err().Error())
+			snap.Meta.PartialReason = reason
+			snap.Warnings = append(snap.Warnings, "partial snapshot: "+reason)
+			markIncompleteFiles(snap, reason)
 			return snap, nil
 		}
 		opts.Progress(fmt.Sprintf("[%d/%d] %s", i+1, len(projects), p.Path))
-		_ = engine.ResolveProject(ctx, p)
+		started = i + 1
+		if err := engine.ResolveProject(ctx, p); err != nil && resolve.IsAbort(err) {
+			reason := "interrupted"
+			if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				reason = "timeout"
+			}
+			for _, rest := range projects[started:] {
+				engine.MarkProjectNotScanned(rest, reason)
+			}
+			snap := engine.Snapshot(projects, "local", "", opts.LocalDir)
+			snap.Meta.CapturedAt = time.Now().UTC()
+			snap.Meta.Partial = true
+			snap.Meta.PartialReason = reason
+			snap.Warnings = append(snap.Warnings, "partial snapshot: "+reason)
+			markIncompleteFiles(snap, reason)
+			return snap, nil
+		}
 	}
 	snap := engine.Snapshot(projects, "local", "", opts.LocalDir)
 	snap.Meta.CapturedAt = time.Now().UTC()

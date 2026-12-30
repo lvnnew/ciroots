@@ -1,4 +1,4 @@
 include:
   - project: northwind/ci-templates
     file: templates/node-build.yml
-    ref: main
+    ref: v1.4.0

@@ -123,12 +123,16 @@ func normalizeEdges(d *ReportData) {
 	}
 	noCI := map[string]bool{}
 	forbidden := map[string]bool{}
+	notScannedKeys := map[string]bool{}
 	for _, f := range d.Files {
 		if f.NoCI {
 			noCI[f.Key] = true
 		}
 		if f.Forbidden {
 			forbidden[f.Key] = true
+		}
+		if f.NotScanned {
+			notScannedKeys[f.Key] = true
 		}
 	}
 	for i := range d.Edges {
@@ -144,20 +148,24 @@ func normalizeEdges(d *ReportData) {
 				e.FromRef = ref
 			}
 		}
-		// Never treat missing default CI / 403 as broken include edges.
-		if !noCI[e.ToKey] && !forbidden[e.ToKey] {
+		notScanned := notScannedKeys[e.ToKey]
+		// Never treat missing default CI / 403 / not-scanned as broken include edges.
+		if !noCI[e.ToKey] && !forbidden[e.ToKey] && !notScanned {
 			if msg, ok := brokenFiles[e.ToKey]; ok && !e.Broken {
 				e.Broken = true
 				e.Error = msg
 			}
 		}
-		if e.Moving {
-			d.MovingIncludes++
+		isGitLabTmpl := e.Kind == "template" || (e.Extra != nil && e.Extra["gitlab_template"] == "1")
+		if !isGitLabTmpl {
+			if e.Moving {
+				d.MovingIncludes++
+			}
+			if e.Pinned {
+				d.PinnedIncludes++
+			}
 		}
-		if e.Pinned {
-			d.PinnedIncludes++
-		}
-		if e.Broken {
+		if e.Broken && !notScanned {
 			d.BrokenIncludes++
 		}
 	}
@@ -224,7 +232,23 @@ func templates(edges []snapshot.Edge) []Template {
 	for _, e := range edges {
 		var t Template
 		ref, local := e.ToRef, false
+		isGitLabTmpl := e.Kind == "template" || (e.Extra != nil && e.Extra["gitlab_template"] == "1")
 		switch {
+		case isGitLabTmpl:
+			name := ""
+			if e.Extra != nil {
+				name = e.Extra["template"]
+			}
+			if name == "" {
+				name = e.ToPath
+			}
+			name = strings.TrimSuffix(strings.TrimSuffix(name, ".gitlab-ci.yml"), ".yml")
+			t = Template{
+				ID: "template:" + name, Label: name + " (GitLab template)",
+				Project: "gitlab-org/gitlab", Path: name, Shared: true,
+			}
+			ref = ""
+			local = true // keep master chip out of refs
 		case e.Component != "":
 			name, version, _ := strings.Cut(e.Component, "@")
 			t = Template{ID: "component:" + name, Label: name, Shared: true}
@@ -252,11 +276,13 @@ func templates(edges []snapshot.Edge) []Template {
 		a.t.Uses++
 		a.kinds[e.Kind] = true
 		a.consumers[e.FromProject] = true
-		if e.Moving {
-			a.t.Moving++
-		}
-		if e.Pinned {
-			a.t.Pinned++
+		if !isGitLabTmpl {
+			if e.Moving {
+				a.t.Moving++
+			}
+			if e.Pinned {
+				a.t.Pinned++
+			}
 		}
 		if e.Broken {
 			a.t.Broken++

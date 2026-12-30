@@ -22,6 +22,9 @@ func newAuditCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if snap.Meta.Partial {
+				_, _ = fmt.Fprintf(os.Stderr, "warning: partial snapshot (%s) — audit may be incomplete\n", snap.Meta.PartialReason)
+			}
 			rep := audit.Run(snap)
 			o := outOpts()
 			failOn := flagFailOn

@@ -91,6 +91,11 @@ func newScanCmd() *cobra.Command {
 			if snap.Meta.Partial {
 				summary += "  PARTIAL: " + snap.Meta.PartialReason
 				_, _ = fmt.Fprintln(os.Stderr, "warning: partial snapshot —", snap.Meta.PartialReason)
+				output.Summary(o, summary)
+				return &ExitCodeError{
+					Code: scan.ExitPartial,
+					Msg:  fmt.Sprintf("partial snapshot written to %s (%s); exit %d", outPath, snap.Meta.PartialReason, scan.ExitPartial),
+				}
 			}
 			output.Summary(o, summary)
 			if flagVerbose && len(snap.Warnings) > 0 {
