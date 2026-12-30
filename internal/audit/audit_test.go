@@ -118,3 +118,31 @@ func TestAuditIgnoresGitLabTemplatesAsUnpinned(t *testing.T) {
 		}
 	}
 }
+
+func TestAuditUnpinnedComponentVersionNotDuplicated(t *testing.T) {
+	const name = "gitlab.example.com/acme/comp/sast"
+	edge := func(id, from, version string) snapshot.Edge {
+		return snapshot.Edge{ID: id, Kind: "component", FromProject: from, FromPath: ".gitlab-ci.yml",
+			Component: name + "@" + version, Moving: true, RefKind: "branch"}
+	}
+	rep := Run(&snapshot.Snapshot{
+		Version: snapshot.SchemaVersion,
+		Edges:   []snapshot.Edge{edge("1", "acme/app", "main"), edge("2", "acme/web", "main"), edge("3", "acme/api", "~latest")},
+	})
+	got := map[string]Finding{}
+	for _, f := range rep.Findings {
+		if f.Rule == "unpinned-include" {
+			got[f.Ref] = f
+		}
+	}
+	if len(got) != 2 {
+		t.Fatalf("want one group per version, got %+v", got)
+	}
+	f := got["main"]
+	if f.Project != name || f.Message != "2 consumers use sast on main" {
+		t.Fatalf("%+v", f)
+	}
+	if want := name + " @ main (branch); e.g. acme/app, acme/web"; f.Evidence != want {
+		t.Fatalf("evidence %q", f.Evidence)
+	}
+}

@@ -1,0 +1,11 @@
+spec:
+  inputs:
+    image:
+      default: alpine:3.20
+---
+.build-docker:
+  image: $[[ inputs.image ]]
+  script:
+    - echo "building docker image"
+  rules:
+    - if: $CI_COMMIT_BRANCH

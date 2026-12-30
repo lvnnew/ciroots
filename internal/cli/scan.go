@@ -116,7 +116,7 @@ func newScanCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&archived, "archived", false, "include archived projects")
 	cmd.Flags().IntVar(&concurrency, "concurrency", 8, "bounded concurrent API fetches")
 	cmd.Flags().BoolVar(&fetchRemote, "fetch-remote", false, "fetch remote: includes (off by default)")
-	cmd.Flags().DurationVar(&timeout, "timeout", 0, "overall scan timeout (e.g. 10m); on expiry writes a partial snapshot")
+	cmd.Flags().DurationVar(&timeout, "timeout", 0, "overall scan timeout (e.g. 10m); writes a partial snapshot if projects were already listed, else exits 1")
 
 	_ = strings.TrimSpace
 	return cmd

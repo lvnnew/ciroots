@@ -1,0 +1,7 @@
+include:
+  - local: templates/nested-child.yml
+
+.parent:
+  extends: .child
+  script:
+    - echo parent
