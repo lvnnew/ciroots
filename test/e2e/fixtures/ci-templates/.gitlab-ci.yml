@@ -1,0 +1,3 @@
+stages: [validate]
+validate:
+  script: ["echo templates-repo"]

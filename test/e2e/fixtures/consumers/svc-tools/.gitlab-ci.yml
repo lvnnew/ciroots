@@ -1,0 +1,8 @@
+include:
+  - template: Jobs/Code-Quality.gitlab-ci.yml
+  - project: acme/platform/ci-templates
+    file: templates/docker-build.yml
+    ref: v1.0.0
+
+build:
+  extends: .build-docker

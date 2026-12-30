@@ -235,3 +235,30 @@ include:
 		t.Fatalf("expected template edge: %+v", snap.Edges)
 	}
 }
+
+func TestTemplateMissingOnInstanceNotBroken(t *testing.T) {
+	// Self-managed: gitlab-org/gitlab is absent → fetch 404 must not become HIGH broken.
+	f := &memFetcher{
+		files: map[string]string{
+			snapshot.FileKey("acme/app", "main", ".gitlab-ci.yml"): `
+include:
+  - template: Jobs/Code-Quality.gitlab-ci.yml
+`,
+		},
+		refs: map[string]string{"acme/app@main": "branch"},
+	}
+	eng := NewEngine(f, Options{})
+	_ = eng.ResolveProject(context.Background(), snapshot.Project{Path: "acme/app", DefaultBranch: "main"})
+	snap := eng.Snapshot(nil, "gitlab", "http://gitlab.example", "")
+	for _, file := range snap.Files {
+		if file.ProjectPath != "gitlab-org/gitlab" {
+			continue
+		}
+		if file.Broken {
+			t.Fatalf("built-in template must not be broken: %+v", file)
+		}
+		if !file.External {
+			t.Fatalf("expected External placeholder: %+v", file)
+		}
+	}
+}

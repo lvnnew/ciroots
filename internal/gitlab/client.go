@@ -15,7 +15,7 @@ import (
 
 const defaultUserAgent = "ciroots/0.1 (+https://github.com/lvnnew/ciroots)"
 
-// Client is a minimal GitLab REST API client (read_api).
+// Client is a minimal GitLab REST API client. Reads need read_api; MR notes need api.
 type Client struct {
 	BaseURL     string // e.g. https://gitlab.com
 	Token       string

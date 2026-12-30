@@ -1,0 +1,12 @@
+include:
+  - project: acme/platform/ci-templates
+    file: templates/docker-build.yml
+    ref: v1.0.0
+  - project: acme/platform/ci-templates
+    file: templates/go-test.yml
+    ref: main
+
+build:
+  extends: .build-docker
+test:
+  extends: .go-test

@@ -1,0 +1,8 @@
+spec:
+  inputs:
+    job_name:
+      default: component-job
+---
+"$[[ inputs.job_name ]]":
+  script:
+    - echo "from component"

@@ -1,0 +1,4 @@
+.go-test:
+  image: golang:1.24
+  script:
+    - go test ./...

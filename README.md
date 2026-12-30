@@ -10,6 +10,25 @@ Map shared CI templates across GitLab projects — who uses what, and what break
 
 ## Install
 
+Release binary (also `linux_arm64`, `darwin_amd64`, `darwin_arm64`; Windows `.zip` on the [releases page](https://github.com/lvnnew/ciroots/releases)):
+
+```bash
+curl -fsSL https://github.com/lvnnew/ciroots/releases/download/v0.1.0/ciroots_0.1.0_linux_amd64.tar.gz | tar xz ciroots
+sudo install ciroots /usr/local/bin/
+```
+
+Docker:
+
+```bash
+docker run --rm ghcr.io/lvnnew/ciroots:0.1.0 demo
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e CIROOTS_TOKEN \
+  ghcr.io/lvnnew/ciroots:0.1.0 scan --group mygroup -o snapshot.json
+```
+
+The image contains only the `ciroots` CLI (no shell), so it cannot run GitLab CI `script:` steps. In CI jobs download the binary into a shell image, as `ciroots impact --example-job` does.
+
+Alternatives:
+
 ```bash
 go install github.com/lvnnew/ciroots/cmd/ciroots@latest
 
@@ -21,7 +40,7 @@ make build && ./bin/ciroots demo
 ## Quickstart
 
 ```bash
-export CIROOTS_TOKEN=glpat-…          # read_api
+export CIROOTS_TOKEN=glpat-…          # read_api (api only for impact --comment-mr)
 export CIROOTS_URL=https://gitlab.com # or your self-managed URL
 
 ciroots scan --group mygroup -o snapshot.json
@@ -40,7 +59,7 @@ Try without GitLab: `ciroots demo` (embedded ~40-project dataset).
 | `who-uses TARGET` | Consumers of a template / `project:file[.job]` |
 | `what-uses PROJECT` | Templates a project includes |
 | `graph` | Mermaid (default) or DOT include graph |
-| `impact` | Consumers affected by template ref/file changes (MR markdown) |
+| `impact` | Consumer projects affected by template ref/file changes; `--comment-mr` posts to the MR |
 | `audit` | Unpinned, broken, unused, version-spread; `--fail-on` for CI |
 | `report` | Summary; `-o report.html` self-contained dashboard |
 | `demo` | Showcase on embedded dataset; `--report report.html` |

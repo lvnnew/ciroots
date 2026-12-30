@@ -8,4 +8,4 @@ ciroots demo --report report.html
 
 `-o report.html` writes a **single self-contained** file: overview cards, interactive SVG include graph, searchable template/project tables, audit findings, light/dark theme. No CDN required at view time.
 
-Designed for hundreds of projects: search filters lists; the graph caps edges and focuses on the search neighborhood.
+Search filters the lists and graph edges; lists show at most 500 rows and the graph 160 edges. Focusing a graph node highlights its direct edges and neighbors.

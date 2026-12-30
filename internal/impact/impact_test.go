@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/lvnnew/ciroots/internal/snapshot"
 )
 
@@ -40,9 +42,38 @@ func TestAnalyzeFiles(t *testing.T) {
 	if !strings.Contains(md, "acme/app") {
 		t.Fatal(md)
 	}
+	if body := NoteBody(res); !strings.HasPrefix(body, NoteMarker+"\n## ciroots impact") {
+		t.Fatal(body)
+	}
+}
+
+func TestExampleJob(t *testing.T) {
 	job := ExampleJob()
-	if !strings.Contains(job, "ciroots impact") {
-		t.Fatal(job)
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(job), &doc); err != nil {
+		t.Fatalf("invalid YAML: %v", err)
+	}
+	for _, key := range []string{".ciroots", "ciroots-snapshot", "ciroots-impact"} {
+		if _, ok := doc[key]; !ok {
+			t.Fatalf("missing %s", key)
+		}
+	}
+	for _, want := range []string{
+		`CIROOTS_VERSION: "0.1.0"`,
+		"releases/download/v${CIROOTS_VERSION}/ciroots_${CIROOTS_VERSION}_linux_amd64.tar.gz",
+		"raw/snapshot.json?job=ciroots-snapshot",
+		"-s snapshot.json",
+		`--comment-mr "$CI_MERGE_REQUEST_IID"`,
+		"api scope",
+	} {
+		if !strings.Contains(job, want) {
+			t.Errorf("example job lacks %q", want)
+		}
+	}
+	for _, banned := range []string{"go install", "@latest", "CIROOTS_TOKEN: $CIROOTS_TOKEN", "glab", "--lint"} {
+		if strings.Contains(job, banned) {
+			t.Errorf("example job must not contain %q", banned)
+		}
 	}
 }
 

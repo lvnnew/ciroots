@@ -27,7 +27,7 @@ ciroots scan --local ./checkouts -o snap.json
 | `--archived` | Include archived projects |
 | `--concurrency` | Bounded parallel fetches (default 8) |
 | `--fetch-remote` | Also download `remote:` includes (off by default) |
-| `--timeout` | Overall deadline (e.g. `10m`); on expiry writes a **partial** snapshot |
+| `--timeout` | Overall deadline (e.g. `10m`); see [Timeout](#timeout) |
 | `-o` | Output path (default `snapshot.json`) |
 
 Respects custom `ci_config_path` and rate-limit headers.
@@ -39,12 +39,19 @@ Progress prints a single notice with the `Retry-After` wait. If that wait exceed
 - **While listing projects** — fails with a message to set `CIROOTS_TOKEN` for a higher quota
 - **While fetching files** — writes a **partial** snapshot (`meta.partial_reason: rate_limited`)
 
+### Timeout
+
+A partial snapshot is written only after project listing succeeds:
+
+- **While listing projects** — exit `1`, no snapshot: `scan timed out while listing projects (increase --timeout or narrow --group/--project)`
+- **While fetching files** — writes a **partial** snapshot (`meta.partial_reason: timeout`), exit `3`
+
 ### Partial snapshots & exit codes
 
 | Exit | Meaning |
 |------|---------|
 | `0` | Complete snapshot written |
-| `1` | Hard failure (no usable snapshot, or listing rate-limited) |
+| `1` | Hard failure: no snapshot written (includes rate limit or timeout while listing) |
 | `2` | `--fail-on` threshold hit (audit) |
 | `3` | Partial snapshot written (`timeout` / `interrupted` / `rate_limited`) |
 
