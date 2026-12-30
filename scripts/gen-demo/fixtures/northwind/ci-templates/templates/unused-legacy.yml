@@ -1,0 +1,6 @@
+.legacy-job:
+  script: ["echo legacy"]
+
+legacy-check:
+  stage: test
+  script: ["echo check"]

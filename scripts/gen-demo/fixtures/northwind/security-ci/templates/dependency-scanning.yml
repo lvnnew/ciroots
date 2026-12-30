@@ -1,0 +1,3 @@
+dependency-scanning:
+  stage: test
+  script: ["echo deps"]

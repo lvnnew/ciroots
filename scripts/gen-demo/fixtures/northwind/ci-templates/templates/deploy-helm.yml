@@ -1,0 +1,11 @@
+.helm-deploy:
+  stage: deploy
+  script: ["helm upgrade --install app ./chart"]
+
+deploy-staging:
+  extends: [.helm-deploy]
+  environment: staging
+
+deploy-prod:
+  extends: [.helm-deploy]
+  environment: production

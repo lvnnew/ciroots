@@ -1,0 +1,10 @@
+include:
+  - project: northwind/ci-templates
+    file: templates/go-test.yml
+    ref: v1.2.0
+  - project: northwind/ci-templates
+    file: templates/go-lint.yml
+    ref: v1.4.0
+  - project: northwind/ci-templates
+    file: templates/docker-build.yml
+    ref: v1.4.0
