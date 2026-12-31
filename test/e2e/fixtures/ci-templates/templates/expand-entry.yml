@@ -1,8 +1,8 @@
-# $[[ inputs.x | expand_vars ]] (and truncate) in include paths.
+# $[[ inputs.which | expand_vars ]] uses the *consumer* project's CI variables (GitLab).
 spec:
   inputs:
-    leaf:
-      default: nested-child
+    which:
+      default: $LEAF_NAME
 ---
 include:
-  - local: templates/$[[ inputs.leaf | expand_vars ]].yml
+  - local: templates/$[[ inputs.which | expand_vars ]].yml

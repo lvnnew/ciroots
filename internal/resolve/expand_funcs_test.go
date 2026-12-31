@@ -55,6 +55,70 @@ func TestExpandInputsWithFuncs(t *testing.T) {
 	}
 }
 
+func TestEngine_ExpandVarsUsesConsumerProjectVars(t *testing.T) {
+	// Invented names matching the QA repro: consumer CI var LEAF_NAME, template uses expand_vars.
+	const (
+		consumer = "acme/apps/cr-expand"
+		tpl      = "acme/platform/shared-ci"
+	)
+	f := &memFetcher{
+		files: map[string]string{
+			snapshot.FileKey(consumer, "main", ".gitlab-ci.yml"): `
+include:
+  - project: acme/platform/shared-ci
+    file: templates/cr-spec-expand.yml
+    ref: main
+`,
+			snapshot.FileKey(tpl, "main", "templates/cr-spec-expand.yml"): `
+spec:
+  inputs:
+    which:
+      default: $LEAF_NAME
+---
+include:
+  - local: templates/$[[ inputs.which | expand_vars ]].yml
+`,
+			snapshot.FileKey(tpl, "main", "templates/go-test.yml"): ".go:\n  script: [go test]\n",
+		},
+		refs: map[string]string{
+			consumer + "@main": "branch",
+			tpl + "@main":      "branch",
+		},
+	}
+	resolveCalls := []string{}
+	eng := NewEngine(f, Options{
+		DefaultBranches: map[string]string{consumer: "main", tpl: "main"},
+		ResolveVar: func(_ context.Context, project, name string) (string, bool) {
+			resolveCalls = append(resolveCalls, project+"|"+name)
+			if project == consumer && name == "LEAF_NAME" {
+				return "go-test", true
+			}
+			return "", false
+		},
+	})
+	if err := eng.ResolveProject(context.Background(), snapshot.Project{Path: consumer, DefaultBranch: "main"}); err != nil {
+		t.Fatal(err)
+	}
+	snap := eng.Snapshot(nil, "test", "", "")
+	var got bool
+	for _, e := range snap.Edges {
+		if e.FromPath == "templates/cr-spec-expand.yml" && e.ToPath == "templates/go-test.yml" && !e.Broken && len(e.Unresolved) == 0 {
+			got = true
+		}
+		if e.FromPath == "templates/cr-spec-expand.yml" && strings.Contains(e.ToPath, "$LEAF_NAME") {
+			t.Fatalf("expand_vars left literal: %+v", e)
+		}
+	}
+	if !got {
+		t.Fatalf("expected edge to templates/go-test.yml via consumer LEAF_NAME; edges=%+v calls=%v", snap.Edges, resolveCalls)
+	}
+	for _, c := range resolveCalls {
+		if strings.HasPrefix(c, tpl+"|") {
+			t.Fatalf("ResolveVar must not look up LEAF_NAME on template project first; calls=%v", resolveCalls)
+		}
+	}
+}
+
 func TestEngine_WarnsUnknownInputFunc(t *testing.T) {
 	f := &memFetcher{
 		files: map[string]string{

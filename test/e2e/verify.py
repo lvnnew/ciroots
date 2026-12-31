@@ -182,15 +182,7 @@ def main() -> int:
         f"other={len(dual_other)} go={len(dual_go)}",
     )
 
-    expand_edges = [
-        e
-        for e in edges
-        if str(e.get("from") or "").endswith("templates/expand-entry.yml")
-        and e.get("to_path") == "templates/nested-child.yml"
-        and not e.get("unresolved")
-        and not e.get("broken")
-    ]
-    note("expand_vars include path resolved", len(expand_edges) >= 1, json.dumps(expand_edges[:1])[:180])
+    # Full-group scan without --expand-project-vars cannot see LEAF_NAME; checked below.
 
     invalid_files = [
         f
@@ -387,6 +379,8 @@ def main() -> int:
             "--project",
             "acme/apps/svc-vars",
             "--project",
+            "acme/apps/svc-expand",
+            "--project",
             templates,
             "--url",
             url,
@@ -408,6 +402,48 @@ def main() -> int:
             and not e.get("unresolved")
         ]
         note("project CI vars expand include", len(vedges) >= 1, json.dumps(vedges[:1])[:180])
+        expand_edges = [
+            e
+            for e in vdata.get("edges", [])
+            if str(e.get("from") or "").endswith("templates/expand-entry.yml")
+            and e.get("to_path") == "templates/go-test.yml"
+            and not e.get("unresolved")
+            and not e.get("broken")
+        ]
+        literal_left = [
+            e
+            for e in vdata.get("edges", [])
+            if str(e.get("from") or "").endswith("templates/expand-entry.yml")
+            and "$LEAF_NAME" in str(e.get("to_path") or "")
+        ]
+        note(
+            "expand_vars uses consumer project CI vars",
+            len(expand_edges) >= 1 and len(literal_left) == 0,
+            json.dumps(expand_edges[:1])[:180],
+        )
+        # Cross-check GitLab lint for the same consumer.
+        code, file_body = api(
+            api_token,
+            "GET",
+            f"/projects/{enc('acme/apps/svc-expand')}/repository/files/{enc('.gitlab-ci.yml')}?ref=main",
+        )
+        if code == 200 and isinstance(file_body, dict):
+            content = base64.b64decode(file_body["content"]).decode()
+            valid, merged, errors = lint_merged(api_token, "acme/apps/svc-expand", content, "main")
+            note("lint svc-expand expand_vars valid", valid, str(errors)[:120])
+            note(
+                "lint svc-expand merges go-test via LEAF_NAME",
+                valid and "go test" in merged.lower(),
+                "merged_len=%d" % len(merged),
+            )
+        else:
+            note("lint svc-expand expand_vars valid", False, f"fetch CI HTTP {code}")
+            note("lint svc-expand merges go-test via LEAF_NAME", False, "skipped")
+    else:
+        note("project CI vars expand include", False, "scan failed")
+        note("expand_vars uses consumer project CI vars", False, "scan failed")
+        note("lint svc-expand expand_vars valid", False, "scan failed")
+        note("lint svc-expand merges go-test via LEAF_NAME", False, "scan failed")
 
     # SIGINT → partial snapshot (exit 3). Use concurrency 1 so the window is wide enough.
     partial = ROOT / "snapshot-partial.json"

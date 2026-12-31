@@ -191,13 +191,10 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 		return nil // file recorded; no edges
 	}
 
+	// Keep input values literal until $[[ … | expand_vars ]] (GitLab does not expand $VAR in inputs otherwise).
 	fileInputs := mergeInputMaps(parsed.InputDefaults, inputs)
-	known := e.projectKnown(project, ref)
-	for k, v := range fileInputs {
-		expanded, _ := ExpandKnown(v, known)
-		fileInputs[k] = expanded
-	}
-	rid := resolveIdentity(key, fileInputs)
+	pipelineProj, _ := e.pipelineContext(project, ref)
+	rid := resolveIdentity(pipelineProj, key, fileInputs)
 
 	e.mu.Lock()
 	if e.fileCount >= MaxFilesPerScan && e.files[key] == nil {
@@ -363,17 +360,21 @@ func mergeInputMaps(defaults, override map[string]string) map[string]string {
 	return out
 }
 
-func resolveIdentity(fileKey string, inputs map[string]string) string {
+// resolveIdentity keys expansion by pipeline project + file + effective inputs.
+// Same template inputs like $LEAF_NAME expand differently per consumer CI variables.
+func resolveIdentity(pipelineProject, fileKey string, inputs map[string]string) string {
+	var b strings.Builder
+	b.WriteString(pipelineProject)
+	b.WriteByte(0)
+	b.WriteString(fileKey)
 	if len(inputs) == 0 {
-		return fileKey
+		return b.String()
 	}
 	keys := make([]string, 0, len(inputs))
 	for k := range inputs {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	var b strings.Builder
-	b.WriteString(fileKey)
 	for _, k := range keys {
 		b.WriteByte(0)
 		b.WriteString(k)
@@ -381,6 +382,24 @@ func resolveIdentity(fileKey string, inputs map[string]string) string {
 		b.WriteString(inputs[k])
 	}
 	return b.String()
+}
+
+// pipelineContext is the including/consumer project for expand_vars (GitLab semantics).
+func (e *Engine) pipelineContext(fileProject, fileRef string) (project, ref string) {
+	e.mu.Lock()
+	root := e.currentRoot
+	db := ""
+	if root != "" {
+		db = e.Opts.DefaultBranches[root]
+	}
+	e.mu.Unlock()
+	if root == "" {
+		return fileProject, fileRef
+	}
+	if db == "" {
+		db = fileRef
+	}
+	return root, db
 }
 
 func (e *Engine) handleInclude(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob string, fileInputs map[string]string) error {
@@ -687,9 +706,12 @@ func (e *Engine) RegisterOrphanTemplate(project, filePath, ref string) {
 
 // expandPath expands $[[ inputs.x | fn… ]] and predefined/$VAR using KnownVars + project context,
 // optionally resolving referenced project/group CI variables via ResolveVar.
+// expand_vars looks up variables on the pipeline/consumer project (currentRoot), matching GitLab.
 func (e *Engine) expandPath(ctx context.Context, project, ref, s string, inputs map[string]string) (string, []string) {
-	known := e.projectKnown(project, ref)
-	expanded, unresolved, unknown := ExpandPathFull(s, known, inputs)
+	pathKnown := e.projectKnown(project, ref)
+	varsProj, varsRef := e.pipelineContext(project, ref)
+	varsKnown := e.projectKnown(varsProj, varsRef)
+	expanded, unresolved, unknown := ExpandPathFull(s, pathKnown, varsKnown, inputs)
 	for _, fn := range unknown {
 		e.warn(fmt.Sprintf("unknown input interpolation function %q in %s", fn, s))
 	}
@@ -701,18 +723,30 @@ func (e *Engine) expandPath(ctx context.Context, project, ref, s string, inputs 
 		if strings.HasPrefix(name, "inputs.") {
 			continue
 		}
-		if _, ok := known[name]; ok {
+		if _, ok := varsKnown[name]; ok {
 			continue
 		}
-		if v, ok := e.Opts.ResolveVar(ctx, project, name); ok {
-			known[name] = v
+		if _, ok := pathKnown[name]; ok {
+			continue
+		}
+		// Prefer the including/consumer project (expand_vars / pipeline CI vars).
+		if v, ok := e.Opts.ResolveVar(ctx, varsProj, name); ok {
+			varsKnown[name] = v
+			pathKnown[name] = v
 			fetched = true
+			continue
+		}
+		if varsProj != project {
+			if v, ok := e.Opts.ResolveVar(ctx, project, name); ok {
+				pathKnown[name] = v
+				fetched = true
+			}
 		}
 	}
 	if !fetched {
 		return expanded, unresolved
 	}
-	expanded, unresolved, unknown = ExpandPathFull(s, known, inputs)
+	expanded, unresolved, unknown = ExpandPathFull(s, pathKnown, varsKnown, inputs)
 	for _, fn := range unknown {
 		e.warn(fmt.Sprintf("unknown input interpolation function %q in %s", fn, s))
 	}

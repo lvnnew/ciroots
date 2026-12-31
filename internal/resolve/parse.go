@@ -589,15 +589,18 @@ func slugifyInput(s string) string {
 
 // ExpandPath expands $[[ inputs.x | fn… ]] then $VAR / ${VAR}. Values from YAML `variables:` are never used.
 func ExpandPath(s string, known map[string]string, inputs map[string]string) (expanded string, unresolved []string) {
-	r := ExpandInputsWith(s, inputs, known)
-	expanded, u2 := ExpandKnown(r.Expanded, known)
-	return expanded, append(r.Unresolved, u2...)
+	expanded, unresolved, _ = ExpandPathFull(s, known, known, inputs)
+	return expanded, unresolved
 }
 
-// ExpandPathFull is ExpandPath plus unknown-function diagnostics.
-func ExpandPathFull(s string, known map[string]string, inputs map[string]string) (expanded string, unresolved, unknownFns []string) {
-	r := ExpandInputsWith(s, inputs, known)
-	expanded, u2 := ExpandKnown(r.Expanded, known)
+// ExpandPathFull expands inputs (expand_vars uses expandVarsKnown) then residual $VAR with pathKnown.
+// GitLab: expand_vars uses the including (pipeline) project's variables; other path $VARs use the file project.
+func ExpandPathFull(s string, pathKnown, expandVarsKnown map[string]string, inputs map[string]string) (expanded string, unresolved, unknownFns []string) {
+	if expandVarsKnown == nil {
+		expandVarsKnown = pathKnown
+	}
+	r := ExpandInputsWith(s, inputs, expandVarsKnown)
+	expanded, u2 := ExpandKnown(r.Expanded, pathKnown)
 	return expanded, append(r.Unresolved, u2...), r.UnknownFunctions
 }
 
