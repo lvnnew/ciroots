@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>CIROOTS</title>
+<style>
+:root {
+  --bg: #eef2ef; --bg-card: #fffefb; --bg-hover: #e2e9e4;
+  --text: #15201b; --muted: #5a6b62; --border: #c5d0c9;
+  --accent: #0d6e66; --accent-2: #0f4f4a; --danger: #b42318;
+  --warn: #b54708; --ok: #067647; --info: #175cd3; --on-pill: #fff;
+  --chip-branch: #fef0c7; --chip-branch-fg: #93370d;
+  --chip-tag: #dcfae6; --chip-tag-fg: #085d3a;
+  --chip-sha: #e0f2fe; --chip-sha-fg: #0c4a6e;
+  --font: "Source Serif 4", "Iowan Old Style", Palatino, serif;
+  --sans: "IBM Plex Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+[data-theme="dark"] {
+  --bg: #0e1512; --bg-card: #16201b; --bg-hover: #1f2c26;
+  --text: #e7f0ea; --muted: #8fa398; --border: #2a3a32;
+  --accent: #2dd4bf; --accent-2: #5eead4; --danger: #f97066;
+  --warn: #fdb022; --ok: #32d583; --info: #60a5fa;
+  --chip-branch: #422006; --chip-branch-fg: #fdb022;
+  --chip-tag: #052e1c; --chip-tag-fg: #32d583;
+  --chip-sha: #082f49; --chip-sha-fg: #7dd3fc;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background:
+  radial-gradient(1200px 500px at 10% -10%, rgba(13,110,102,.12), transparent 55%),
+  radial-gradient(900px 400px at 100% 0%, rgba(180,71,8,.08), transparent 50%),
+  var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+header {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 14px 20px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--bg-card) 92%, transparent);
+  backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10;
+}
+.brand { font-family: var(--font); font-weight: 700; font-size: 22px; letter-spacing: .02em; color: var(--accent-2); }
+.brand span { font-family: var(--sans); color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 10px; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav button {
+  border: 1px solid transparent; background: transparent; color: var(--muted);
+  padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit;
+}
+nav button.active, nav button:hover { background: var(--bg-hover); color: var(--text); }
+nav button.active { border-color: var(--border); }
+.spacer { flex: 1; }
+#search {
+  min-width: 220px; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit;
+}
+#themeBtn { border: 1px solid var(--border); background: var(--bg); color: var(--text); padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+main { padding: 20px; max-width: 1480px; margin: 0 auto; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.card .n { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; font-family: var(--font); }
+.card .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+.grid2 { display: grid; grid-template-columns: 1.2fr .8fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+.panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+.panel h2 { margin: 0 0 12px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.view { display: none; }
+.view.active { display: block; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td.wrap, th.wrap { white-space: normal; word-break: break-word; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.pill { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--on-pill); }
+.pill.critical, .pill.high { background: var(--danger); }
+.pill.medium { background: var(--warn); color: #111; }
+.pill.low, .pill.info { background: var(--accent); }
+.refchip {
+  display: inline-flex; align-items: center; gap: 4px; margin: 1px 3px 1px 0;
+  border-radius: 999px; padding: 2px 8px; font-family: var(--mono); font-size: 11px; font-weight: 600;
+}
+.refchip.branch { background: var(--chip-branch); color: var(--chip-branch-fg); }
+.refchip.tag { background: var(--chip-tag); color: var(--chip-tag-fg); }
+.refchip.sha, .refchip.n\/a, .refchip.unresolved { background: var(--chip-sha); color: var(--chip-sha-fg); }
+.bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--bg-hover); margin: 8px 0 4px; }
+.bar > i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: 12px; }
+.legend b { color: var(--text); font-weight: 600; }
+.ratio { font-family: var(--font); font-size: 20px; margin-top: 6px; }
+#graphToolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+#graphToolbar button, #graphToolbar select {
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  padding: 5px 10px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px;
+}
+#graphWrap { height: min(82vh, 900px); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); position: relative; touch-action: none; }
+#graphSvg { width: 100%; height: 100%; cursor: grab; }
+#graphSvg.dragging { cursor: grabbing; }
+.node circle { stroke: var(--border); stroke-width: 1.5; cursor: pointer; }
+.node text { font-size: 10px; fill: var(--text); pointer-events: none; font-family: var(--sans); }
+.node .lblbg { fill: var(--bg-card); opacity: .92; }
+.node.dim { opacity: .15; }
+.node.hot circle { stroke: var(--accent); stroke-width: 2.5; }
+.link { stroke: var(--muted); stroke-opacity: .4; fill: none; }
+.link.moving { stroke: var(--warn); }
+.link.pinned { stroke: var(--ok); }
+.link.broken { stroke: var(--danger); stroke-dasharray: 4 3; }
+.link.dim { opacity: .1; }
+.link.hot { stroke-opacity: .95; stroke-width: 2; }
+.graph-legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; color:var(--muted); font-size:12px; }
+.graph-legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+.tooltip {
+  position: absolute; background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 10px; font-size: 12px; pointer-events: none; display: none; max-width: 380px; z-index: 5;
+  box-shadow: 0 6px 20px rgba(0,0,0,.12); white-space: pre-wrap;
+}
+.banner { background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+[data-theme="dark"] .banner { background: #431407; border-color: #9a3412; color: #fdba74; }
+footer { padding: 28px 20px; color: var(--muted); font-size: 12px; text-align: center; }
+.empty { padding: 24px; color: var(--muted); text-align: center; }
+@media (max-width: 640px) { header { padding: 10px 12px; } main { padding: 12px; } #search { width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">CIROOTS <span id="subtitle"></span></div>
+  <nav id="nav">
+    <button data-view="overview" class="active">Overview</button>
+    <button data-view="graph">Graph</button>
+    <button data-view="templates">Templates</button>
+    <button data-view="projects">Projects</button>
+    <button data-view="audit">Audit</button>
+  </nav>
+  <div class="spacer"></div>
+  <input id="search" type="search" placeholder="Search projects, files, templates…" />
+  <button id="themeBtn" type="button" title="Toggle theme">Theme</button>
+</header>
+<main>
+  <div id="partialBanner" class="banner" style="display:none"></div>
+  <div id="unresolvedBanner" class="banner" style="display:none"></div>
+  <section id="view-overview" class="view active">
+    <div class="cards" id="cards"></div>
+    <div class="grid2">
+      <div class="panel"><h2>Severity breakdown</h2><div id="sevBreakdown"></div></div>
+      <div class="panel"><h2>Pinned vs moving</h2><div id="pinRatio"></div></div>
+    </div>
+    <div class="panel"><h2>Top shared templates</h2><div id="topTemplates"></div></div>
+    <div class="panel"><h2>Audit highlights</h2><div id="topFindings"></div></div>
+  </section>
+  <section id="view-graph" class="view">
+    <div class="panel">
+      <h2>Include graph <span id="graphHint" style="color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0"></span></h2>
+      <div id="graphToolbar">
+        <button type="button" id="zoomIn">Zoom +</button>
+        <button type="button" id="zoomOut">Zoom −</button>
+        <button type="button" id="zoomReset">Fit</button>
+        <button type="button" id="clearFocus">Clear focus</button>
+        <label style="color:var(--muted);font-size:12px"><input type="checkbox" id="hideLocal" checked/> Hide local-only</label>
+        <label style="color:var(--muted);font-size:12px">Focus
+          <select id="focusSelect"><option value="">(all)</option></select>
+        </label>
+      </div>
+      <div id="graphWrap"><svg id="graphSvg"></svg><div class="tooltip" id="tip"></div></div>
+      <div class="graph-legend">
+        <span><i style="background:var(--accent-2)"></i>Project</span>
+        <span><i style="background:var(--accent)"></i>Template</span>
+        <span><i style="background:var(--warn)"></i>External</span>
+        <span style="color:var(--warn)">— moving</span>
+        <span style="color:var(--ok)">— pinned</span>
+        <span style="color:var(--danger)">— broken</span>
+      </div>
+    </div>
+  </section>
+  <section id="view-templates" class="view"><div class="panel"><h2>Templates</h2><div id="templatesTable"></div></div></section>
+  <section id="view-projects" class="view"><div class="panel"><h2>Projects</h2><div id="projectsTable"></div></div></section>
+  <section id="view-audit" class="view"><div class="panel"><h2>Audit findings</h2><div id="auditTable"></div></div></section>
+</main>
+<footer>ciroots · Not affiliated with GitLab · All data stays in this file</footer>
+<script>
+const DATA = {"tool_version":"0.1.0-dev","source":"demo","base_url":"https://gitlab.example.com","group_path":"northwind","captured_at":"2026-12-30T12:00:00Z","project_count":41,"file_count":64,"edge_count":85,"finding_count":16,"moving_includes":16,"pinned_includes":59,"broken_includes":1,"severity_counts":{"low":1,"medium":15},"projects":[{"path":"gitlab-org/gitlab","external":true,"files":1,"jobs":0,"includes":0,"used_by":1,"findings":0},{"id":1,"path":"northwind/catalog/catalog-service","name":"catalog-service","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/catalog/catalog-service","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":2,"path":"northwind/catalog/inventory-api","name":"inventory-api","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/catalog/inventory-api","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":3,"path":"northwind/catalog/recommend-engine","name":"recommend-engine","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/catalog/recommend-engine","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":4,"path":"northwind/catalog/search-indexer","name":"search-indexer","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/catalog/search-indexer","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":5,"path":"northwind/ci-templates","name":"ci-templates","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/ci-templates","files":15,"jobs":35,"includes":0,"used_by":35,"findings":13},{"id":6,"path":"northwind/clients/cli-tools","name":"cli-tools","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/clients/cli-tools","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":7,"path":"northwind/clients/mobile-android","name":"mobile-android","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/clients/mobile-android","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":8,"path":"northwind/clients/mobile-ios","name":"mobile-ios","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/clients/mobile-ios","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":9,"path":"northwind/clients/partner-sdk","name":"partner-sdk","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/clients/partner-sdk","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":10,"path":"northwind/comms/email-relay","name":"email-relay","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/comms/email-relay","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":11,"path":"northwind/comms/notify-gateway","name":"notify-gateway","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/comms/notify-gateway","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":12,"path":"northwind/comms/push-dispatcher","name":"push-dispatcher","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/comms/push-dispatcher","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":13,"path":"northwind/comms/sms-bridge","name":"sms-bridge","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/comms/sms-bridge","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":14,"path":"northwind/identity/auth-service","name":"auth-service","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/identity/auth-service","files":2,"jobs":2,"includes":1,"used_by":0,"findings":0},{"id":15,"path":"northwind/identity/identity-ui","name":"identity-ui","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/identity/identity-ui","files":2,"jobs":2,"includes":0,"used_by":0,"findings":0},{"id":16,"path":"northwind/identity/session-store","name":"session-store","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/identity/session-store","files":2,"jobs":2,"includes":1,"used_by":0,"findings":0},{"id":17,"path":"northwind/identity/sso-bridge","name":"sso-bridge","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/identity/sso-bridge","files":2,"jobs":2,"includes":0,"used_by":0,"findings":0},{"id":18,"path":"northwind/observability/analytics-etl","name":"analytics-etl","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/observability/analytics-etl","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":19,"path":"northwind/observability/log-shipper","name":"log-shipper","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/observability/log-shipper","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":20,"path":"northwind/observability/metrics-collector","name":"metrics-collector","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/observability/metrics-collector","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":21,"path":"northwind/observability/trace-collector","name":"trace-collector","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/observability/trace-collector","files":1,"jobs":0,"includes":4,"used_by":0,"findings":0},{"id":22,"path":"northwind/ops/fulfillment","name":"fulfillment","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/ops/fulfillment","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":23,"path":"northwind/ops/orders-api","name":"orders-api","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/ops/orders-api","files":1,"jobs":1,"includes":3,"used_by":0,"findings":0},{"id":24,"path":"northwind/ops/returns-desk","name":"returns-desk","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/ops/returns-desk","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":25,"path":"northwind/ops/shipping-tracker","name":"shipping-tracker","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/ops/shipping-tracker","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":26,"path":"northwind/payments/billing-worker","name":"billing-worker","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/payments/billing-worker","files":1,"jobs":0,"includes":4,"used_by":0,"findings":0},{"id":27,"path":"northwind/payments/fraud-detector","name":"fraud-detector","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/payments/fraud-detector","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":28,"path":"northwind/payments/ledger-service","name":"ledger-service","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/payments/ledger-service","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":29,"path":"northwind/payments/payments-api","name":"payments-api","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/payments/payments-api","files":2,"jobs":2,"includes":3,"used_by":0,"findings":0},{"id":30,"path":"northwind/platform/ab-platform","name":"ab-platform","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/platform/ab-platform","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":31,"path":"northwind/platform/chaos-labs","name":"chaos-labs","default_branch":"main","ci_config_path":".gitlab-ci.yml","archived":true,"web_url":"https://gitlab.example.com/northwind/platform/chaos-labs","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":32,"path":"northwind/platform/data-lake","name":"data-lake","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/platform/data-lake","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":33,"path":"northwind/platform/feature-flags","name":"feature-flags","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/platform/feature-flags","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":34,"path":"northwind/platform/helm-charts","name":"helm-charts","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/platform/helm-charts","files":1,"jobs":0,"includes":3,"used_by":0,"findings":0},{"id":35,"path":"northwind/platform/infra-terraform","name":"infra-terraform","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/platform/infra-terraform","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0},{"id":36,"path":"northwind/platform/runbooks","name":"runbooks","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/platform/runbooks","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":37,"path":"northwind/security-ci","name":"security-ci","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/security-ci","files":4,"jobs":3,"includes":0,"used_by":11,"findings":2},{"id":38,"path":"northwind/storefront/admin-console","name":"admin-console","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/storefront/admin-console","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":39,"path":"northwind/storefront/checkout-web","name":"checkout-web","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/storefront/checkout-web","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":40,"path":"northwind/storefront/docs-site","name":"docs-site","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/storefront/docs-site","files":1,"jobs":0,"includes":1,"used_by":0,"findings":0},{"id":41,"path":"northwind/storefront/merchant-portal","name":"merchant-portal","default_branch":"main","ci_config_path":".gitlab-ci.yml","web_url":"https://gitlab.example.com/northwind/storefront/merchant-portal","files":1,"jobs":0,"includes":2,"used_by":0,"findings":0}],"files":[{"key":"gitlab-org/gitlab@master:lib/gitlab/ci/templates/Jobs/Code-Quality.gitlab-ci.yml","project":"gitlab-org/gitlab","path":"lib/gitlab/ci/templates/Jobs/Code-Quality.gitlab-ci.yml","ref":"master","external":true,"error":"template recorded offline (not fetched)"},{"key":"northwind/catalog/catalog-service@main:.gitlab-ci.yml","project":"northwind/catalog/catalog-service","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/catalog/inventory-api@main:.gitlab-ci.yml","project":"northwind/catalog/inventory-api","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/catalog/recommend-engine@main:.gitlab-ci.yml","project":"northwind/catalog/recommend-engine","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/catalog/search-indexer@main:.gitlab-ci.yml","project":"northwind/catalog/search-indexer","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/ci-templates@main:.gitlab-ci.yml","project":"northwind/ci-templates","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch","jobs":[{"name":"lint-templates","stage":"test"}],"stages":["build","test","deploy"]},{"key":"northwind/ci-templates@main:templates/deploy-helm.yml","project":"northwind/ci-templates","path":"templates/deploy-helm.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".helm-deploy","hidden":true,"stage":"deploy"},{"name":"deploy-staging","extends":[".helm-deploy"]},{"name":"deploy-prod","extends":[".helm-deploy"]}]},{"key":"northwind/ci-templates@main:templates/docker-build.yml","project":"northwind/ci-templates","path":"templates/docker-build.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".docker-base","hidden":true},{"name":"docker-build","stage":"build","extends":[".docker-base"]},{"name":"docker-scan","stage":"test","extends":[".docker-base"],"references":[".docker-base/variables"]}]},{"key":"northwind/ci-templates@main:templates/go-lint.yml","project":"northwind/ci-templates","path":"templates/go-lint.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".golangci","hidden":true,"stage":"test"},{"name":"lint","extends":[".golangci"]}]},{"key":"northwind/ci-templates@main:templates/go-test.yml","project":"northwind/ci-templates","path":"templates/go-test.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".go-cache","hidden":true,"stage":"build"},{"name":".go-test","hidden":true,"stage":"test","extends":[".go-cache"]},{"name":"go-unit","extends":[".go-test"]}]},{"key":"northwind/ci-templates@main:templates/missing-on-purpose.yml","project":"northwind/ci-templates","path":"templates/missing-on-purpose.yml","ref":"main","broken":true,"error":"northwind/ci-templates:templates/missing-on-purpose.yml: open /workspace/scripts/gen-demo/fixtures/northwind/ci-templates/templates/missing-on-purpose.yml: no such file or directory"},{"key":"northwind/ci-templates@main:templates/node-build.yml","project":"northwind/ci-templates","path":"templates/node-build.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".node-setup","hidden":true},{"name":"build","stage":"build","extends":[".node-setup"]},{"name":"test","stage":"test","extends":[".node-setup"]}]},{"key":"northwind/ci-templates@main:templates/rules-gated.yml","project":"northwind/ci-templates","path":"templates/rules-gated.yml","ref":"main","ref_kind":"branch","jobs":[{"name":"nightly","stage":"test"}]},{"key":"northwind/ci-templates@v1.2.0:templates/go-test.yml","project":"northwind/ci-templates","path":"templates/go-test.yml","ref":"v1.2.0","ref_kind":"tag","jobs":[{"name":".go-cache","hidden":true,"stage":"build"},{"name":".go-test","hidden":true,"stage":"test","extends":[".go-cache"]},{"name":"go-unit","extends":[".go-test"]}]},{"key":"northwind/ci-templates@v1.4.0:templates/deploy-helm.yml","project":"northwind/ci-templates","path":"templates/deploy-helm.yml","ref":"v1.4.0","ref_kind":"tag","jobs":[{"name":".helm-deploy","hidden":true,"stage":"deploy"},{"name":"deploy-staging","extends":[".helm-deploy"]},{"name":"deploy-prod","extends":[".helm-deploy"]}]},{"key":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","project":"northwind/ci-templates","path":"templates/docker-build.yml","ref":"v1.4.0","ref_kind":"tag","jobs":[{"name":".docker-base","hidden":true},{"name":"docker-build","stage":"build","extends":[".docker-base"]},{"name":"docker-scan","stage":"test","extends":[".docker-base"],"references":[".docker-base/variables"]}]},{"key":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","project":"northwind/ci-templates","path":"templates/go-lint.yml","ref":"v1.4.0","ref_kind":"tag","jobs":[{"name":".golangci","hidden":true,"stage":"test"},{"name":"lint","extends":[".golangci"]}]},{"key":"northwind/ci-templates@v1.4.0:templates/go-test.yml","project":"northwind/ci-templates","path":"templates/go-test.yml","ref":"v1.4.0","ref_kind":"tag","jobs":[{"name":".go-cache","hidden":true,"stage":"build"},{"name":".go-test","hidden":true,"stage":"test","extends":[".go-cache"]},{"name":"go-unit","extends":[".go-test"]}]},{"key":"northwind/ci-templates@v1.4.0:templates/node-build.yml","project":"northwind/ci-templates","path":"templates/node-build.yml","ref":"v1.4.0","ref_kind":"tag","jobs":[{"name":".node-setup","hidden":true},{"name":"build","stage":"build","extends":[".node-setup"]},{"name":"test","stage":"test","extends":[".node-setup"]}]},{"key":"northwind/ci-templates@v1.4.0:templates/python-test.yml","project":"northwind/ci-templates","path":"templates/python-test.yml","ref":"v1.4.0","ref_kind":"tag","jobs":[{"name":".pytest","hidden":true},{"name":"pytest","stage":"test","extends":[".pytest"]}]},{"key":"northwind/clients/cli-tools@main:.gitlab-ci.yml","project":"northwind/clients/cli-tools","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/clients/mobile-android@main:.gitlab-ci.yml","project":"northwind/clients/mobile-android","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/clients/mobile-ios@main:.gitlab-ci.yml","project":"northwind/clients/mobile-ios","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/clients/partner-sdk@main:.gitlab-ci.yml","project":"northwind/clients/partner-sdk","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/comms/email-relay@main:.gitlab-ci.yml","project":"northwind/comms/email-relay","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/comms/notify-gateway@main:.gitlab-ci.yml","project":"northwind/comms/notify-gateway","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/comms/push-dispatcher@main:.gitlab-ci.yml","project":"northwind/comms/push-dispatcher","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/comms/sms-bridge@main:.gitlab-ci.yml","project":"northwind/comms/sms-bridge","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/identity/auth-service@main:.gitlab-ci.yml","project":"northwind/identity/auth-service","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/identity/auth-service@main:ci/local-rules.yml","project":"northwind/identity/auth-service","path":"ci/local-rules.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".local-hidden","hidden":true},{"name":"local-check","extends":[".local-hidden"]}]},{"key":"northwind/identity/identity-ui@main:.gitlab-ci.yml","project":"northwind/identity/identity-ui","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/identity/identity-ui@main:ci/local-rules.yml","project":"northwind/identity/identity-ui","path":"ci/local-rules.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".local-hidden","hidden":true},{"name":"local-check","extends":[".local-hidden"]}]},{"key":"northwind/identity/session-store@main:.gitlab-ci.yml","project":"northwind/identity/session-store","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/identity/session-store@main:ci/local-rules.yml","project":"northwind/identity/session-store","path":"ci/local-rules.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".local-hidden","hidden":true},{"name":"local-check","extends":[".local-hidden"]}]},{"key":"northwind/identity/sso-bridge@main:.gitlab-ci.yml","project":"northwind/identity/sso-bridge","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/identity/sso-bridge@main:ci/local-rules.yml","project":"northwind/identity/sso-bridge","path":"ci/local-rules.yml","ref":"main","ref_kind":"branch","jobs":[{"name":".local-hidden","hidden":true},{"name":"local-check","extends":[".local-hidden"]}]},{"key":"northwind/observability/analytics-etl@main:.gitlab-ci.yml","project":"northwind/observability/analytics-etl","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/observability/log-shipper@main:.gitlab-ci.yml","project":"northwind/observability/log-shipper","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/observability/metrics-collector@main:.gitlab-ci.yml","project":"northwind/observability/metrics-collector","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/observability/trace-collector@main:.gitlab-ci.yml","project":"northwind/observability/trace-collector","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/ops/fulfillment@main:.gitlab-ci.yml","project":"northwind/ops/fulfillment","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/ops/orders-api@main:.gitlab-ci.yml","project":"northwind/ops/orders-api","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch","jobs":[{"name":"child-pipeline","stage":"test","trigger":true}]},{"key":"northwind/ops/returns-desk@main:.gitlab-ci.yml","project":"northwind/ops/returns-desk","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/ops/shipping-tracker@main:.gitlab-ci.yml","project":"northwind/ops/shipping-tracker","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/payments/billing-worker@main:.gitlab-ci.yml","project":"northwind/payments/billing-worker","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/payments/fraud-detector@main:.gitlab-ci.yml","project":"northwind/payments/fraud-detector","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/payments/ledger-service@main:.gitlab-ci.yml","project":"northwind/payments/ledger-service","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/payments/payments-api@main:.gitlab-ci.yml","project":"northwind/payments/payments-api","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch","jobs":[{"name":"pipeline","stage":"test"}]},{"key":"northwind/payments/payments-api@main:ci/danger-review.yml","project":"northwind/payments/payments-api","path":"ci/danger-review.yml","ref":"main","ref_kind":"branch","jobs":[{"name":"danger-review","stage":"test"}]},{"key":"northwind/platform/ab-platform@main:.gitlab-ci.yml","project":"northwind/platform/ab-platform","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/platform/chaos-labs@main:.gitlab-ci.yml","project":"northwind/platform/chaos-labs","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/platform/data-lake@main:.gitlab-ci.yml","project":"northwind/platform/data-lake","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/platform/feature-flags@main:.gitlab-ci.yml","project":"northwind/platform/feature-flags","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/platform/helm-charts@main:.gitlab-ci.yml","project":"northwind/platform/helm-charts","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/platform/infra-terraform@main:.gitlab-ci.yml","project":"northwind/platform/infra-terraform","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/platform/runbooks@main:.gitlab-ci.yml","project":"northwind/platform/runbooks","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/security-ci@main:.gitlab-ci.yml","project":"northwind/security-ci","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch","stages":["test"]},{"key":"northwind/security-ci@main:templates/sast.yml","project":"northwind/security-ci","path":"templates/sast.yml","ref":"main","ref_kind":"branch","jobs":[{"name":"sast","stage":"test"}]},{"key":"northwind/security-ci@v2.0.0:templates/sast.yml","project":"northwind/security-ci","path":"templates/sast.yml","ref":"v2.0.0","ref_kind":"tag","jobs":[{"name":"sast","stage":"test"}]},{"key":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","project":"northwind/security-ci","path":"templates/secret-detection.yml","ref":"v2.0.0","ref_kind":"tag","jobs":[{"name":"secret-detection","stage":"test"}]},{"key":"northwind/storefront/admin-console@main:.gitlab-ci.yml","project":"northwind/storefront/admin-console","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/storefront/checkout-web@main:.gitlab-ci.yml","project":"northwind/storefront/checkout-web","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/storefront/docs-site@main:.gitlab-ci.yml","project":"northwind/storefront/docs-site","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"},{"key":"northwind/storefront/merchant-portal@main:.gitlab-ci.yml","project":"northwind/storefront/merchant-portal","path":".gitlab-ci.yml","ref":"main","ref_kind":"branch"}],"edges":[{"id":"e1","from":"northwind/catalog/catalog-service@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/python-test.yml","kind":"project","from_project":"northwind/catalog/catalog-service","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/python-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e10","from":"northwind/clients/cli-tools@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/clients/cli-tools","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e11","from":"northwind/clients/mobile-android@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/node-build.yml","kind":"project","from_project":"northwind/clients/mobile-android","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e12","from":"northwind/clients/mobile-ios@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/node-build.yml","kind":"project","from_project":"northwind/clients/mobile-ios","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e13","from":"northwind/clients/mobile-ios@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","kind":"project","from_project":"northwind/clients/mobile-ios","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/secret-detection.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e14","from":"northwind/clients/partner-sdk@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.2.0:templates/go-test.yml","kind":"project","from_project":"northwind/clients/partner-sdk","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.2.0","ref_kind":"tag","pinned":true},{"id":"e15","from":"northwind/clients/partner-sdk@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/clients/partner-sdk","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e16","from":"northwind/clients/partner-sdk@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/clients/partner-sdk","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e17","from":"northwind/comms/email-relay@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/deploy-helm.yml","kind":"project","from_project":"northwind/comms/email-relay","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/deploy-helm.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e18","from":"northwind/comms/email-relay@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/sast.yml","kind":"project","from_project":"northwind/comms/email-relay","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/sast.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e19","from":"northwind/comms/email-relay@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","kind":"project","from_project":"northwind/comms/email-relay","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/secret-detection.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e2","from":"northwind/catalog/catalog-service@main:.gitlab-ci.yml","kind":"component","from_project":"northwind/catalog/catalog-service","from_path":".gitlab-ci.yml","from_ref":"main","ref_kind":"tag","pinned":true,"component":"gitlab.example.com/northwind/ci-components/sast@1.2.0"},{"id":"e20","from":"northwind/comms/notify-gateway@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/deploy-helm.yml","kind":"project","from_project":"northwind/comms/notify-gateway","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/deploy-helm.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e21","from":"northwind/comms/notify-gateway@main:.gitlab-ci.yml","to":"northwind/security-ci@main:templates/sast.yml","kind":"project","from_project":"northwind/comms/notify-gateway","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/sast.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e22","from":"northwind/comms/push-dispatcher@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/deploy-helm.yml","kind":"project","from_project":"northwind/comms/push-dispatcher","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/deploy-helm.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e23","from":"northwind/comms/push-dispatcher@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/sast.yml","kind":"project","from_project":"northwind/comms/push-dispatcher","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/sast.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e24","from":"northwind/comms/sms-bridge@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/deploy-helm.yml","kind":"project","from_project":"northwind/comms/sms-bridge","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/deploy-helm.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e25","from":"northwind/comms/sms-bridge@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/sast.yml","kind":"project","from_project":"northwind/comms/sms-bridge","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/sast.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e26","from":"northwind/identity/auth-service@main:.gitlab-ci.yml","to":"northwind/identity/auth-service@main:ci/local-rules.yml","kind":"local","from_project":"northwind/identity/auth-service","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/identity/auth-service","to_path":"ci/local-rules.yml","to_ref":"main","ref_kind":"n/a"},{"id":"e27","from":"northwind/identity/auth-service@main:.gitlab-ci.yml","kind":"remote","from_project":"northwind/identity/auth-service","from_path":".gitlab-ci.yml","from_ref":"main","ref_kind":"n/a","remote_url":"https://example.com/ci/shared.yml"},{"id":"e28","from":"northwind/identity/identity-ui@main:.gitlab-ci.yml","to":"northwind/identity/identity-ui@main:ci/local-rules.yml","kind":"local","from_project":"northwind/identity/identity-ui","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/identity/identity-ui","to_path":"ci/local-rules.yml","to_ref":"main","ref_kind":"n/a"},{"id":"e29","from":"northwind/identity/session-store@main:.gitlab-ci.yml","to":"northwind/identity/session-store@main:ci/local-rules.yml","kind":"local","from_project":"northwind/identity/session-store","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/identity/session-store","to_path":"ci/local-rules.yml","to_ref":"main","ref_kind":"n/a"},{"id":"e3","from":"northwind/catalog/inventory-api@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/python-test.yml","kind":"project","from_project":"northwind/catalog/inventory-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/python-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e30","from":"northwind/identity/session-store@main:.gitlab-ci.yml","kind":"remote","from_project":"northwind/identity/session-store","from_path":".gitlab-ci.yml","from_ref":"main","ref_kind":"n/a","remote_url":"https://example.com/ci/shared.yml"},{"id":"e31","from":"northwind/identity/sso-bridge@main:.gitlab-ci.yml","to":"northwind/identity/sso-bridge@main:ci/local-rules.yml","kind":"local","from_project":"northwind/identity/sso-bridge","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/identity/sso-bridge","to_path":"ci/local-rules.yml","to_ref":"main","ref_kind":"n/a"},{"id":"e32","from":"northwind/observability/analytics-etl@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/python-test.yml","kind":"project","from_project":"northwind/observability/analytics-etl","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/python-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e33","from":"northwind/observability/analytics-etl@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/observability/analytics-etl","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e34","from":"northwind/observability/log-shipper@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/observability/log-shipper","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e35","from":"northwind/observability/log-shipper@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/observability/log-shipper","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e36","from":"northwind/observability/log-shipper@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/observability/log-shipper","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e37","from":"northwind/observability/metrics-collector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/observability/metrics-collector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e38","from":"northwind/observability/metrics-collector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/observability/metrics-collector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e39","from":"northwind/observability/metrics-collector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/observability/metrics-collector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e4","from":"northwind/catalog/inventory-api@main:.gitlab-ci.yml","kind":"component","from_project":"northwind/catalog/inventory-api","from_path":".gitlab-ci.yml","from_ref":"main","ref_kind":"branch","moving":true,"component":"gitlab.example.com/northwind/ci-components/sast@~1.0"},{"id":"e40","from":"northwind/observability/trace-collector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/observability/trace-collector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e41","from":"northwind/observability/trace-collector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/observability/trace-collector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e42","from":"northwind/observability/trace-collector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/observability/trace-collector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e43","from":"northwind/observability/trace-collector@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","kind":"project","from_project":"northwind/observability/trace-collector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/secret-detection.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e44","from":"northwind/ops/fulfillment@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/rules-gated.yml","kind":"project","from_project":"northwind/ops/fulfillment","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/rules-gated.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e45","from":"northwind/ops/fulfillment@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/ops/fulfillment","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e46","from":"northwind/ops/orders-api@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/rules-gated.yml","kind":"project","from_project":"northwind/ops/orders-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/rules-gated.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e47","from":"northwind/ops/orders-api@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/ops/orders-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e48","from":"northwind/ops/orders-api@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/docker-build.yml","kind":"trigger","from_project":"northwind/ops/orders-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"main","ref_kind":"branch","moving":true,"consumer_job":"child-pipeline"},{"id":"e49","from":"northwind/ops/returns-desk@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/node-build.yml","kind":"project","from_project":"northwind/ops/returns-desk","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e5","from":"northwind/catalog/recommend-engine@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/python-test.yml","kind":"project","from_project":"northwind/catalog/recommend-engine","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/python-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e50","from":"northwind/ops/shipping-tracker@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/ops/shipping-tracker","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e51","from":"northwind/ops/shipping-tracker@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","kind":"project","from_project":"northwind/ops/shipping-tracker","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/secret-detection.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e52","from":"northwind/payments/billing-worker@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/go-test.yml","kind":"project","from_project":"northwind/payments/billing-worker","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e53","from":"northwind/payments/billing-worker@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/payments/billing-worker","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e54","from":"northwind/payments/billing-worker@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/docker-build.yml","kind":"project","from_project":"northwind/payments/billing-worker","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e55","from":"northwind/payments/billing-worker@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","kind":"project","from_project":"northwind/payments/billing-worker","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/secret-detection.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e56","from":"northwind/payments/fraud-detector@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/go-test.yml","kind":"project","from_project":"northwind/payments/fraud-detector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e57","from":"northwind/payments/fraud-detector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/payments/fraud-detector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e58","from":"northwind/payments/fraud-detector@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/payments/fraud-detector","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e59","from":"northwind/payments/ledger-service@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.2.0:templates/go-test.yml","kind":"project","from_project":"northwind/payments/ledger-service","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.2.0","ref_kind":"tag","pinned":true},{"id":"e6","from":"northwind/catalog/search-indexer@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/python-test.yml","kind":"project","from_project":"northwind/catalog/search-indexer","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/python-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e60","from":"northwind/payments/ledger-service@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/go-lint.yml","kind":"project","from_project":"northwind/payments/ledger-service","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e61","from":"northwind/payments/ledger-service@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/payments/ledger-service","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e62","from":"northwind/payments/payments-api@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/payments/payments-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e63","from":"northwind/payments/payments-api@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/go-lint.yml","kind":"project","from_project":"northwind/payments/payments-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e64","from":"northwind/payments/payments-api@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/docker-build.yml","kind":"project","from_project":"northwind/payments/payments-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e65","from":"northwind/payments/payments-api@main:.gitlab-ci.yml","to":"northwind/payments/payments-api@main:ci/danger-review.yml","kind":"local","from_project":"northwind/payments/payments-api","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/payments/payments-api","to_path":"ci/danger-review.yml","to_ref":"main","ref_kind":"n/a"},{"id":"e66","from":"northwind/platform/ab-platform@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/node-build.yml","kind":"project","from_project":"northwind/platform/ab-platform","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e67","from":"northwind/platform/ab-platform@main:.gitlab-ci.yml","to":"gitlab-org/gitlab@master:lib/gitlab/ci/templates/Jobs/Code-Quality.gitlab-ci.yml","kind":"template","from_project":"northwind/platform/ab-platform","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"gitlab-org/gitlab","to_path":"lib/gitlab/ci/templates/Jobs/Code-Quality.gitlab-ci.yml","to_ref":"master","ref_kind":"template","extra":{"gitlab_template":"1","recorded":"offline","template":"Jobs/Code-Quality.gitlab-ci.yml"}},{"id":"e68","from":"northwind/platform/chaos-labs@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/platform/chaos-labs","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e69","from":"northwind/platform/chaos-labs@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/missing-on-purpose.yml","kind":"project","from_project":"northwind/platform/chaos-labs","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/missing-on-purpose.yml","to_ref":"main","ref_kind":"branch","moving":true,"broken":true,"error":"northwind/ci-templates:templates/missing-on-purpose.yml: open /workspace/scripts/gen-demo/fixtures/northwind/ci-templates/templates/missing-on-purpose.yml: no such file or directory"},{"id":"e7","from":"northwind/ci-templates@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/go-lint.yml","kind":"local","from_project":"northwind/ci-templates","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"main","ref_kind":"n/a"},{"id":"e70","from":"northwind/platform/data-lake@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/python-test.yml","kind":"project","from_project":"northwind/platform/data-lake","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/python-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e71","from":"northwind/platform/feature-flags@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/platform/feature-flags","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e72","from":"northwind/platform/feature-flags@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/platform/feature-flags","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e73","from":"northwind/platform/feature-flags@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/docker-build.yml","kind":"project","from_project":"northwind/platform/feature-flags","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/docker-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e74","from":"northwind/platform/helm-charts@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/deploy-helm.yml","kind":"project","from_project":"northwind/platform/helm-charts","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/deploy-helm.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e75","from":"northwind/platform/helm-charts@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/sast.yml","kind":"project","from_project":"northwind/platform/helm-charts","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/sast.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e76","from":"northwind/platform/helm-charts@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","kind":"project","from_project":"northwind/platform/helm-charts","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/secret-detection.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e77","from":"northwind/platform/infra-terraform@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/deploy-helm.yml","kind":"project","from_project":"northwind/platform/infra-terraform","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/deploy-helm.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e78","from":"northwind/platform/infra-terraform@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/sast.yml","kind":"project","from_project":"northwind/platform/infra-terraform","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/sast.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e79","from":"northwind/platform/runbooks@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/node-build.yml","kind":"project","from_project":"northwind/platform/runbooks","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e8","from":"northwind/clients/cli-tools@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-test.yml","kind":"project","from_project":"northwind/clients/cli-tools","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-test.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e80","from":"northwind/security-ci@main:.gitlab-ci.yml","to":"northwind/security-ci@main:templates/sast.yml","kind":"local","from_project":"northwind/security-ci","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/sast.yml","to_ref":"main","ref_kind":"n/a"},{"id":"e81","from":"northwind/storefront/admin-console@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/node-build.yml","kind":"project","from_project":"northwind/storefront/admin-console","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e82","from":"northwind/storefront/checkout-web@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/node-build.yml","kind":"project","from_project":"northwind/storefront/checkout-web","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e83","from":"northwind/storefront/docs-site@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/node-build.yml","kind":"project","from_project":"northwind/storefront/docs-site","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true},{"id":"e84","from":"northwind/storefront/merchant-portal@main:.gitlab-ci.yml","to":"northwind/ci-templates@main:templates/node-build.yml","kind":"project","from_project":"northwind/storefront/merchant-portal","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/node-build.yml","to_ref":"main","ref_kind":"branch","moving":true},{"id":"e85","from":"northwind/storefront/merchant-portal@main:.gitlab-ci.yml","to":"northwind/security-ci@v2.0.0:templates/secret-detection.yml","kind":"project","from_project":"northwind/storefront/merchant-portal","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/security-ci","to_path":"templates/secret-detection.yml","to_ref":"v2.0.0","ref_kind":"tag","pinned":true},{"id":"e9","from":"northwind/clients/cli-tools@main:.gitlab-ci.yml","to":"northwind/ci-templates@v1.4.0:templates/go-lint.yml","kind":"project","from_project":"northwind/clients/cli-tools","from_path":".gitlab-ci.yml","from_ref":"main","to_project":"northwind/ci-templates","to_path":"templates/go-lint.yml","to_ref":"v1.4.0","ref_kind":"tag","pinned":true}],"templates":[{"id":"file:northwind/ci-templates:templates/docker-build.yml","label":"northwind/ci-templates:templates/docker-build.yml","project":"northwind/ci-templates","path":"templates/docker-build.yml","kinds":["project","trigger"],"consumers":["northwind/clients/cli-tools","northwind/clients/partner-sdk","northwind/observability/log-shipper","northwind/observability/metrics-collector","northwind/observability/trace-collector","northwind/ops/fulfillment","northwind/ops/orders-api","northwind/payments/billing-worker","northwind/payments/fraud-detector","northwind/payments/ledger-service","northwind/payments/payments-api","northwind/platform/feature-flags"],"uses":13,"refs":[{"ref":"v1.4.0","ref_kind":"tag","count":10,"pinned":true},{"ref":"main","ref_kind":"branch","count":3,"moving":true}],"shared":true,"moving":3,"pinned":10,"broken":0},{"id":"file:northwind/ci-templates:templates/go-lint.yml","label":"northwind/ci-templates:templates/go-lint.yml","project":"northwind/ci-templates","path":"templates/go-lint.yml","kinds":["local","project"],"consumers":["northwind/ci-templates","northwind/clients/cli-tools","northwind/clients/partner-sdk","northwind/observability/analytics-etl","northwind/observability/log-shipper","northwind/observability/metrics-collector","northwind/observability/trace-collector","northwind/payments/billing-worker","northwind/payments/fraud-detector","northwind/payments/ledger-service","northwind/payments/payments-api","northwind/platform/feature-flags"],"uses":12,"refs":[{"ref":"v1.4.0","ref_kind":"tag","count":9,"pinned":true},{"ref":"main","ref_kind":"branch","count":2,"moving":true}],"shared":true,"moving":2,"pinned":9,"broken":0},{"id":"file:northwind/ci-templates:templates/go-test.yml","label":"northwind/ci-templates:templates/go-test.yml","project":"northwind/ci-templates","path":"templates/go-test.yml","kinds":["project"],"consumers":["northwind/clients/cli-tools","northwind/clients/partner-sdk","northwind/observability/log-shipper","northwind/observability/metrics-collector","northwind/observability/trace-collector","northwind/ops/shipping-tracker","northwind/payments/billing-worker","northwind/payments/fraud-detector","northwind/payments/ledger-service","northwind/payments/payments-api","northwind/platform/chaos-labs","northwind/platform/feature-flags"],"uses":12,"refs":[{"ref":"v1.4.0","ref_kind":"tag","count":8,"pinned":true},{"ref":"main","ref_kind":"branch","count":2,"moving":true},{"ref":"v1.2.0","ref_kind":"tag","count":2,"pinned":true}],"shared":true,"moving":2,"pinned":10,"broken":0},{"id":"file:northwind/ci-templates:templates/node-build.yml","label":"northwind/ci-templates:templates/node-build.yml","project":"northwind/ci-templates","path":"templates/node-build.yml","kinds":["project"],"consumers":["northwind/clients/mobile-android","northwind/clients/mobile-ios","northwind/ops/returns-desk","northwind/platform/ab-platform","northwind/platform/runbooks","northwind/storefront/admin-console","northwind/storefront/checkout-web","northwind/storefront/docs-site","northwind/storefront/merchant-portal"],"uses":9,"refs":[{"ref":"v1.4.0","ref_kind":"tag","count":7,"pinned":true},{"ref":"main","ref_kind":"branch","count":2,"moving":true}],"shared":true,"moving":2,"pinned":7,"broken":0},{"id":"file:northwind/security-ci:templates/sast.yml","label":"northwind/security-ci:templates/sast.yml","project":"northwind/security-ci","path":"templates/sast.yml","kinds":["local","project"],"consumers":["northwind/comms/email-relay","northwind/comms/notify-gateway","northwind/comms/push-dispatcher","northwind/comms/sms-bridge","northwind/platform/helm-charts","northwind/platform/infra-terraform","northwind/security-ci"],"uses":7,"refs":[{"ref":"v2.0.0","ref_kind":"tag","count":5,"pinned":true},{"ref":"main","ref_kind":"branch","count":1,"moving":true}],"shared":true,"moving":1,"pinned":5,"broken":0},{"id":"file:northwind/security-ci:templates/secret-detection.yml","label":"northwind/security-ci:templates/secret-detection.yml","project":"northwind/security-ci","path":"templates/secret-detection.yml","kinds":["project"],"consumers":["northwind/clients/mobile-ios","northwind/comms/email-relay","northwind/observability/trace-collector","northwind/ops/shipping-tracker","northwind/payments/billing-worker","northwind/platform/helm-charts","northwind/storefront/merchant-portal"],"uses":7,"refs":[{"ref":"v2.0.0","ref_kind":"tag","count":7,"pinned":true}],"shared":true,"moving":0,"pinned":7,"broken":0},{"id":"file:northwind/ci-templates:templates/deploy-helm.yml","label":"northwind/ci-templates:templates/deploy-helm.yml","project":"northwind/ci-templates","path":"templates/deploy-helm.yml","kinds":["project"],"consumers":["northwind/comms/email-relay","northwind/comms/notify-gateway","northwind/comms/push-dispatcher","northwind/comms/sms-bridge","northwind/platform/helm-charts","northwind/platform/infra-terraform"],"uses":6,"refs":[{"ref":"v1.4.0","ref_kind":"tag","count":4,"pinned":true},{"ref":"main","ref_kind":"branch","count":2,"moving":true}],"shared":true,"moving":2,"pinned":4,"broken":0},{"id":"file:northwind/ci-templates:templates/python-test.yml","label":"northwind/ci-templates:templates/python-test.yml","project":"northwind/ci-templates","path":"templates/python-test.yml","kinds":["project"],"consumers":["northwind/catalog/catalog-service","northwind/catalog/inventory-api","northwind/catalog/recommend-engine","northwind/catalog/search-indexer","northwind/observability/analytics-etl","northwind/platform/data-lake"],"uses":6,"refs":[{"ref":"v1.4.0","ref_kind":"tag","count":6,"pinned":true}],"shared":true,"moving":0,"pinned":6,"broken":0},{"id":"component:gitlab.example.com/northwind/ci-components/sast","label":"gitlab.example.com/northwind/ci-components/sast","kinds":["component"],"consumers":["northwind/catalog/catalog-service","northwind/catalog/inventory-api"],"uses":2,"refs":[{"ref":"1.2.0","ref_kind":"tag","count":1,"pinned":true},{"ref":"~1.0","ref_kind":"branch","count":1,"moving":true}],"shared":true,"moving":1,"pinned":1,"broken":0},{"id":"file:northwind/ci-templates:templates/rules-gated.yml","label":"northwind/ci-templates:templates/rules-gated.yml","project":"northwind/ci-templates","path":"templates/rules-gated.yml","kinds":["project"],"consumers":["northwind/ops/fulfillment","northwind/ops/orders-api"],"uses":2,"refs":[{"ref":"main","ref_kind":"branch","count":2,"moving":true}],"shared":true,"moving":2,"pinned":0,"broken":0},{"id":"remote:https://example.com/ci/shared.yml","label":"https://example.com/ci/shared.yml","kinds":["remote"],"consumers":["northwind/identity/auth-service","northwind/identity/session-store"],"uses":2,"refs":[{"ref":"(default)","ref_kind":"n/a","count":2}],"shared":true,"moving":0,"pinned":0,"broken":0},{"id":"file:northwind/ci-templates:templates/missing-on-purpose.yml","label":"northwind/ci-templates:templates/missing-on-purpose.yml","project":"northwind/ci-templates","path":"templates/missing-on-purpose.yml","kinds":["project"],"consumers":["northwind/platform/chaos-labs"],"uses":1,"refs":[{"ref":"main","ref_kind":"branch","count":1,"moving":true}],"shared":true,"moving":1,"pinned":0,"broken":1},{"id":"file:northwind/identity/auth-service:ci/local-rules.yml","label":"northwind/identity/auth-service:ci/local-rules.yml","project":"northwind/identity/auth-service","path":"ci/local-rules.yml","kinds":["local"],"consumers":["northwind/identity/auth-service"],"uses":1,"refs":[],"moving":0,"pinned":0,"broken":0},{"id":"file:northwind/identity/identity-ui:ci/local-rules.yml","label":"northwind/identity/identity-ui:ci/local-rules.yml","project":"northwind/identity/identity-ui","path":"ci/local-rules.yml","kinds":["local"],"consumers":["northwind/identity/identity-ui"],"uses":1,"refs":[],"moving":0,"pinned":0,"broken":0},{"id":"file:northwind/identity/session-store:ci/local-rules.yml","label":"northwind/identity/session-store:ci/local-rules.yml","project":"northwind/identity/session-store","path":"ci/local-rules.yml","kinds":["local"],"consumers":["northwind/identity/session-store"],"uses":1,"refs":[],"moving":0,"pinned":0,"broken":0},{"id":"file:northwind/identity/sso-bridge:ci/local-rules.yml","label":"northwind/identity/sso-bridge:ci/local-rules.yml","project":"northwind/identity/sso-bridge","path":"ci/local-rules.yml","kinds":["local"],"consumers":["northwind/identity/sso-bridge"],"uses":1,"refs":[],"moving":0,"pinned":0,"broken":0},{"id":"file:northwind/payments/payments-api:ci/danger-review.yml","label":"northwind/payments/payments-api:ci/danger-review.yml","project":"northwind/payments/payments-api","path":"ci/danger-review.yml","kinds":["local"],"consumers":["northwind/payments/payments-api"],"uses":1,"refs":[],"moving":0,"pinned":0,"broken":0},{"id":"template:Jobs/Code-Quality","label":"Jobs/Code-Quality (GitLab template)","project":"gitlab-org/gitlab","path":"Jobs/Code-Quality","kinds":["template"],"consumers":["northwind/platform/ab-platform"],"uses":1,"refs":[],"shared":true,"moving":0,"pinned":0,"broken":0}],"findings":[{"id":"spread-1","rule":"version-spread","severity":"medium","project":"northwind/ci-templates","file":"templates/docker-build.yml","message":"northwind/ci-templates:templates/docker-build.yml is included at multiple refs","evidence":"main×3, v1.4.0×10"},{"id":"spread-2","rule":"version-spread","severity":"medium","project":"northwind/ci-templates","file":"templates/node-build.yml","message":"northwind/ci-templates:templates/node-build.yml is included at multiple refs","evidence":"main×2, v1.4.0×7"},{"id":"spread-3","rule":"version-spread","severity":"medium","project":"northwind/ci-templates","file":"templates/go-test.yml","message":"northwind/ci-templates:templates/go-test.yml is included at multiple refs","evidence":"main×2, v1.2.0×2, v1.4.0×8"},{"id":"spread-4","rule":"version-spread","severity":"medium","project":"northwind/ci-templates","file":"templates/go-lint.yml","message":"northwind/ci-templates:templates/go-lint.yml is included at multiple refs","evidence":"main×2, v1.4.0×9"},{"id":"spread-5","rule":"version-spread","severity":"medium","project":"northwind/ci-templates","file":"templates/deploy-helm.yml","message":"northwind/ci-templates:templates/deploy-helm.yml is included at multiple refs","evidence":"main×2, v1.4.0×4"},{"id":"spread-6","rule":"version-spread","severity":"medium","project":"northwind/security-ci","file":"templates/sast.yml","message":"northwind/security-ci:templates/sast.yml is included at multiple refs","evidence":"main×1, v2.0.0×5"},{"id":"unpinned-1","rule":"unpinned-include","severity":"medium","project":"northwind/ci-templates","file":"templates/docker-build.yml","ref":"main","message":"3 consumers use docker-build.yml on main","evidence":"northwind/ci-templates:templates/docker-build.yml@main @ main (branch); e.g. northwind/ops/orders-api, northwind/payments/billing-worker, northwind/payments/payments-api"},{"id":"unpinned-2","rule":"unpinned-include","severity":"medium","project":"northwind/ci-templates","file":"templates/deploy-helm.yml","ref":"main","message":"2 consumers use deploy-helm.yml on main","evidence":"northwind/ci-templates:templates/deploy-helm.yml@main @ main (branch); e.g. northwind/comms/email-relay, northwind/comms/notify-gateway"},{"id":"unpinned-3","rule":"unpinned-include","severity":"medium","project":"northwind/ci-templates","file":"templates/go-lint.yml","ref":"main","message":"2 consumers use go-lint.yml on main","evidence":"northwind/ci-templates:templates/go-lint.yml@main @ main (branch); e.g. northwind/payments/ledger-service, northwind/payments/payments-api"},{"id":"unpinned-4","rule":"unpinned-include","severity":"medium","project":"northwind/ci-templates","file":"templates/go-test.yml","ref":"main","message":"2 consumers use go-test.yml on main","evidence":"northwind/ci-templates:templates/go-test.yml@main @ main (branch); e.g. northwind/payments/billing-worker, northwind/payments/fraud-detector"},{"id":"unpinned-5","rule":"unpinned-include","severity":"medium","project":"northwind/ci-templates","file":"templates/node-build.yml","ref":"main","message":"2 consumers use node-build.yml on main","evidence":"northwind/ci-templates:templates/node-build.yml@main @ main (branch); e.g. northwind/storefront/checkout-web, northwind/storefront/merchant-portal"},{"id":"unpinned-6","rule":"unpinned-include","severity":"medium","project":"northwind/ci-templates","file":"templates/rules-gated.yml","ref":"main","message":"2 consumers use rules-gated.yml on main","evidence":"northwind/ci-templates:templates/rules-gated.yml@main @ main (branch); e.g. northwind/ops/fulfillment, northwind/ops/orders-api"},{"id":"unpinned-7","rule":"unpinned-include","severity":"medium","project":"gitlab.example.com/northwind/ci-components/sast","ref":"~1.0","message":"1 consumer uses sast on ~1.0","evidence":"gitlab.example.com/northwind/ci-components/sast @ ~1.0 (branch); e.g. northwind/catalog/inventory-api"},{"id":"unpinned-8","rule":"unpinned-include","severity":"medium","project":"northwind/ci-templates","file":"templates/missing-on-purpose.yml","ref":"main","message":"1 consumer uses missing-on-purpose.yml on main","evidence":"northwind/ci-templates:templates/missing-on-purpose.yml@main @ main (branch); e.g. northwind/platform/chaos-labs"},{"id":"unpinned-9","rule":"unpinned-include","severity":"medium","project":"northwind/security-ci","file":"templates/sast.yml","ref":"main","message":"1 consumer uses sast.yml on main","evidence":"northwind/security-ci:templates/sast.yml@main @ main (branch); e.g. northwind/comms/notify-gateway"},{"id":"outdated-1","rule":"outdated-ref","severity":"low","project":"northwind/ci-templates","file":"templates/go-test.yml","message":"northwind/ci-templates:templates/go-test.yml has multiple tag versions in use; some consumers may be behind","evidence":"v1.2.0, v1.4.0"}],"warnings":["demo snapshot: invented names only (northwind/*); generated via real resolver"]};
+(function () {
+  // Helpers first — showView(#graph) on load must not hit TDZ on esc.
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  const pill = sev => `<span class="pill ${esc(sev)}">${esc(sev)}</span>`;
+  const refChip = (ref, kind, count) => {
+    const k = (kind || "branch").toLowerCase();
+    const label = count != null ? `${ref} ×${count}` : ref;
+    return `<span class="refchip ${esc(k)}" title="${esc(k)}">${esc(label)}</span>`;
+  };
+  function table(headers, rows, empty, colClass) {
+    if (!rows.length) return `<div class="empty">${empty || "No rows"}</div>`;
+    const cls = colClass || [];
+    let h = "<table><thead><tr>" + headers.map((x,i) => `<th class="${cls[i]||""}">${x}</th>`).join("") + "</tr></thead><tbody>";
+    for (const r of rows) h += "<tr>" + r.map((c,i) => `<td class="${cls[i]||""}">${c}</td>`).join("") + "</tr>";
+    return h + "</tbody></table>";
+  }
+  function templates() { return DATA.templates || DATA.template_stats || []; }
+  function findings() {
+    return (DATA.findings || []).map(f => ({
+      severity: f.severity || f.Severity, rule: f.rule || f.Rule,
+      project: f.project || f.Project, file: f.file || f.File,
+      message: f.message || f.Message, evidence: f.evidence || f.Evidence || "",
+      ref: f.ref || f.Ref || ""
+    }));
+  }
+  function projects() {
+    return (DATA.projects || []).map(p => ({
+      path: p.path || (p.Path || ""), name: p.name || p.Name || "",
+      out: p.includes != null ? p.includes : (p.out_edges || 0),
+      inn: p.used_by != null ? p.used_by : (p.in_edges || 0),
+      archived: p.archived || p.Archived
+    }));
+  }
+  function edges() {
+    return (DATA.edges || []).map(e => ({
+      from_project: e.from_project || e.FromProject, to_project: e.to_project || e.ToProject,
+      to_path: e.to_path || e.ToPath, from_path: e.from_path || e.FromPath,
+      from: e.from || e.FromKey, to: e.to || e.ToKey, to_ref: e.to_ref || e.ToRef,
+      component: e.component || e.Component, remote_url: e.remote_url || e.RemoteURL,
+      kind: e.kind || e.Kind, moving: e.moving || e.Moving, pinned: e.pinned || e.Pinned,
+      broken: e.broken || e.Broken, id: e.id || e.ID, ref_kind: e.ref_kind || e.RefKind,
+      extra: e.extra || e.Extra || {}
+    }));
+  }
+
+  const root = document.documentElement;
+  const saved = localStorage.getItem("ciroots-theme");
+  if (saved) root.setAttribute("data-theme", saved);
+  else if (matchMedia("(prefers-color-scheme: dark)").matches) root.setAttribute("data-theme", "dark");
+  document.getElementById("themeBtn").onclick = () => {
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    localStorage.setItem("ciroots-theme", next);
+    drawGraph();
+  };
+  document.getElementById("subtitle").textContent =
+    (DATA.group_path || DATA.source || "") + (DATA.tool_version ? " · " + DATA.tool_version : "");
+
+  if (DATA.unresolved_includes > 0 || DATA.unresolved_warning) {
+    const u = document.getElementById("unresolvedBanner");
+    u.style.display = "block";
+    u.textContent = DATA.unresolved_warning ||
+      (DATA.unresolved_includes + " unresolved include(s) may hide consumers");
+  }
+  if (DATA.partial || (DATA.warnings || []).some(w => String(w).includes("partial"))) {
+    const b = document.getElementById("partialBanner");
+    b.style.display = "block";
+    b.textContent = "Partial snapshot" + (DATA.partial_reason ? ": " + DATA.partial_reason : "") +
+      " — counts may be incomplete.";
+  }
+
+  const q = () => (document.getElementById("search").value || "").trim().toLowerCase();
+  const match = (...xs) => !q() || xs.some(s => String(s || "").toLowerCase().includes(q()));
+
+  let graphFocus = "";
+  let view = { scale: 1, tx: 0, ty: 0, manual: false };
+
+  function showView(name) {
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + name));
+    document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.view === name));
+    history.replaceState(null, "", "#" + name);
+    if (name === "graph") drawGraph();
+  }
+  document.getElementById("nav").onclick = (e) => {
+    const b = e.target.closest("button[data-view]");
+    if (b) showView(b.dataset.view);
+  };
+
+  function renderCards() {
+    const items = [
+      ["Projects", DATA.project_count], ["Files", DATA.file_count], ["Edges", DATA.edge_count],
+      ["Findings", DATA.finding_count], ["Moving", DATA.moving_includes],
+      ["Pinned", DATA.pinned_includes], ["Broken", DATA.broken_includes],
+    ];
+    document.getElementById("cards").innerHTML = items.map(([l,n]) =>
+      `<div class="card"><div class="n">${n||0}</div><div class="l">${l}</div></div>`).join("");
+  }
+  function renderBreakdown() {
+    const sev = DATA.severity_counts || {};
+    const order = ["critical","high","medium","low","info"];
+    const colors = {critical:"var(--danger)",high:"var(--danger)",medium:"var(--warn)",low:"var(--accent)",info:"var(--info)"};
+    const total = order.reduce((s,k) => s + (sev[k]||0), 0) || 1;
+    document.getElementById("sevBreakdown").innerHTML =
+      `<div class="bar">${order.map(k => `<i style="width:${((sev[k]||0)/total)*100}%;background:${colors[k]}"></i>`).join("")}</div>` +
+      `<div class="legend">${order.map(k => `<span><b>${sev[k]||0}</b> ${k}</span>`).join("")}</div>`;
+    const moving = DATA.moving_includes || 0, pinned = DATA.pinned_includes || 0;
+    const sum = moving + pinned || 1;
+    document.getElementById("pinRatio").innerHTML =
+      `<div class="ratio">${pinned} pinned · ${moving} moving</div>` +
+      `<div class="bar"><i style="width:${(pinned/sum)*100}%;background:var(--ok)"></i>` +
+      `<i style="width:${(moving/sum)*100}%;background:var(--warn)"></i></div>` +
+      `<div class="legend"><span><b>${Math.round((pinned/sum)*100)}%</b> pinned</span>` +
+      `<span><b>${Math.round((moving/sum)*100)}%</b> moving</span></div>`;
+  }
+  function renderOverview() {
+    const stats = templates().slice().sort((a,b) => (b.uses||b.consumers||0) - (a.uses||a.consumers||0))
+      .filter(t => match(t.project, t.path, t.label, t.id)).slice(0, 12);
+    document.getElementById("topTemplates").innerHTML = table(
+      ["Template", "Uses", "Consumers", "Refs"],
+      stats.map(t => {
+        const label = t.label || ((t.project||"") + ":" + (t.path||""));
+        const cons = Array.isArray(t.consumers) ? t.consumers.length : (t.consumers || 0);
+        const refs = Array.isArray(t.refs)
+          ? t.refs.map(r => refChip(r.ref || r, r.ref_kind || (r.pinned ? "tag" : "branch"), r.count)).join(" ")
+          : Object.entries(t.refs||{}).map(([k,v]) => refChip(k, "branch", v)).join(" ");
+        return [`<span class="mono">${esc(label)}</span>`, t.uses || cons, cons, refs || "—"];
+      }), "No templates", ["wrap","","", "wrap"]);
+    const fs = findings().filter(f => match(f.project, f.rule, f.message, f.file)).slice(0, 8);
+    document.getElementById("topFindings").innerHTML = table(
+      ["Sev", "Rule", "Project", "Message"],
+      fs.map(f => [pill(f.severity), esc(f.rule), `<span class="mono">${esc(f.project||"")}</span>`,
+        `<span>${esc(f.message)}${f.evidence ? ` <span class="mono" style="color:var(--muted)">(${esc(f.evidence)})</span>` : ""}</span>`]),
+      "No findings", ["","","wrap","wrap"]);
+  }
+  function renderTemplates() {
+    const stats = templates().slice().sort((a,b) => (b.uses||0) - (a.uses||0))
+      .filter(t => match(t.project, t.path, t.label, t.id));
+    document.getElementById("templatesTable").innerHTML = table(
+      ["Template", "Uses", "Consumers", "Refs", "Moving", "Pinned", "Broken"],
+      stats.slice(0, 500).map(t => {
+        const label = t.label || ((t.project||"") + ":" + (t.path||""));
+        const cons = Array.isArray(t.consumers) ? t.consumers.length : (t.consumers || 0);
+        const refs = Array.isArray(t.refs)
+          ? t.refs.map(r => refChip(r.ref || r, r.ref_kind || (r.pinned ? "tag" : "branch"), r.count)).join(" ")
+          : "";
+        return [`<span class="mono">${esc(label)}</span>`, t.uses||cons, cons, refs||"—", t.moving||0, t.pinned||0, t.broken||0];
+      }), "No templates", ["wrap","","","wrap","","",""]);
+  }
+  function renderProjects() {
+    const rows = projects().filter(p => match(p.path, p.name));
+    document.getElementById("projectsTable").innerHTML = table(
+      ["Path", "Includes out", "Used by", "Archived"],
+      rows.slice(0, 500).map(p => [
+        `<span class="mono">${esc(p.path)}</span>`, p.out, p.inn, p.archived ? "yes" : ""
+      ]), "No projects", ["wrap","","",""]);
+  }
+  function renderAudit() {
+    const rows = findings().filter(f => match(f.project, f.rule, f.message, f.file));
+    document.getElementById("auditTable").innerHTML = table(
+      ["Sev", "Rule", "Project", "File", "Message"],
+      rows.slice(0, 500).map(f => [
+        pill(f.severity), esc(f.rule), `<span class="mono">${esc(f.project||"")}</span>`,
+        `<span class="mono">${esc(f.file||"")}</span>`,
+        `<span>${esc(f.message)}${f.evidence ? `<div class="mono" style="color:var(--muted);margin-top:2px">${esc(f.evidence)}</div>` : ""}</span>`
+      ]), "No findings", ["","","wrap","wrap","wrap"]);
+  }
+
+  let graphDefaultsApplied = false;
+  function layeredLayout(nodes, links, W, H) {
+    const degree = new Map(nodes.map(n => [n.id, 0]));
+    const neighbors = new Map(nodes.map(n => [n.id, []]));
+    for (const l of links) {
+      degree.set(l.source.id, (degree.get(l.source.id)||0)+1);
+      degree.set(l.target.id, (degree.get(l.target.id)||0)+1);
+      neighbors.get(l.source.id).push(l.target.id);
+      neighbors.get(l.target.id).push(l.source.id);
+    }
+    const layer = new Map();
+    for (const n of nodes) {
+      if (n.kind === "project") layer.set(n.id, 0);
+      else if (n.kind === "template") layer.set(n.id, 1);
+      else layer.set(n.id, 2);
+    }
+    const byLayer = [[],[],[]];
+    for (const n of nodes) byLayer[layer.get(n.id) || 0].push(n);
+    // Barycenter ordering to reduce crossings.
+    for (let pass = 0; pass < 4; pass++) {
+      for (let li = 1; li < byLayer.length; li++) {
+        byLayer[li].sort((a,b) => {
+          const avg = (id) => {
+            const ns = neighbors.get(id).filter(x => layer.get(x) === li-1);
+            if (!ns.length) return 0;
+            const ys = ns.map(id2 => {
+              const idx = byLayer[li-1].findIndex(n => n.id === id2);
+              return idx < 0 ? 0 : idx;
+            });
+            return ys.reduce((s,v)=>s+v,0) / ys.length;
+          };
+          return avg(a.id) - avg(b.id) || a.label.localeCompare(b.label);
+        });
+      }
+    }
+    const padL = 130, padR = 150, padY = 28;
+    const xFor = (li) => padL + li * ((W - padL - padR) / 2);
+    for (let li = 0; li < byLayer.length; li++) {
+      const col = byLayer[li];
+      const span = Math.max(col.length, 1);
+      const gap = Math.max(16, (H - padY*2) / span);
+      col.forEach((n, i) => {
+        n.x = xFor(li);
+        n.y = padY + gap * (i + 0.5);
+      });
+    }
+    for (const col of byLayer) {
+      col.sort((a,b) => a.y - b.y);
+      for (let i = 1; i < col.length; i++) {
+        if (col[i].y < col[i-1].y + 16) col[i].y = col[i-1].y + 16;
+      }
+    }
+    return {degree};
+  }
+
+  function drawGraph() {
+    const svg = document.getElementById("graphSvg");
+    const tip = document.getElementById("tip");
+    const wrap = document.getElementById("graphWrap");
+    const W = wrap.clientWidth || 800, H = wrap.clientHeight || 500;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    let ed = edges();
+    const hideLocal = document.getElementById("hideLocal")?.checked;
+    if (hideLocal) {
+      ed = ed.filter(e => e.kind !== "local" && e.to_project && e.to_project !== e.from_project);
+    }
+    const query = q();
+    if (query) {
+      ed = ed.filter(e => [e.from_project, e.to_project, e.to_path, e.from, e.to, e.component, e.from_path]
+        .some(x => String(x||"").toLowerCase().includes(query)));
+    }
+    const MAX_E = 160;
+    const capped = ed.length > MAX_E;
+    ed = ed.slice(0, MAX_E);
+    document.getElementById("graphHint").textContent =
+      capped ? `(showing ${MAX_E} edges — refine search or focus)` : `(${ed.length} edges)`;
+
+    const shortLabel = (s, kind) => {
+      s = String(s || "");
+      if (kind === "project") {
+        const parts = s.split("/");
+        return parts.length >= 2 ? parts.slice(-2).join("/") : s;
+      }
+      if (kind === "template") {
+        if (s.includes("(GitLab template)")) return s.length > 36 ? s.slice(0,35)+"…" : s;
+        if (s.includes(":")) {
+          const path = s.split(":").pop();
+          return path.split("/").pop();
+        }
+      }
+      if (s.length > 34) return s.slice(0, 33) + "…";
+      return s;
+    };
+    const nodeMap = new Map();
+    const ensure = (id, label, kind) => {
+      if (!id) return null;
+      if (!nodeMap.has(id)) nodeMap.set(id, {id, label: label||id, short: shortLabel(label||id, kind), kind: kind||"file", uses:0});
+      return nodeMap.get(id);
+    };
+    const links = [];
+    for (const e of ed) {
+      const tmplName = (e.extra && (e.extra.template || e.extra.Template)) || "";
+      const isGitLabTmpl = e.kind === "template" || (e.extra && e.extra.gitlab_template === "1");
+      const a = ensure(e.from_project || e.from, e.from_project || e.from, "project");
+      let bLabel, bId, bKind;
+      if (isGitLabTmpl) {
+        const name = (tmplName || e.to_path || "template").replace(/\.gitlab-ci\.yml$/, "").replace(/\.yml$/, "");
+        bLabel = name + " (GitLab template)";
+        bId = "gltmpl:" + name;
+        bKind = "template";
+      } else if (e.to_project) {
+        bLabel = e.to_project + ":" + (e.to_path||"");
+        bId = "tmpl:"+e.to_project+":"+(e.to_path||"");
+        bKind = "template";
+      } else {
+        bLabel = e.component || e.remote_url || e.to || "ext";
+        bId = "ext:"+(e.component||e.remote_url||e.id);
+        bKind = "external";
+      }
+      const b = ensure(bId, bLabel, bKind);
+      if (a && b) {
+        b.uses++;
+        links.push({source:a, target:b, moving:e.moving, pinned:e.pinned, broken:e.broken, ref:e.to_ref, kind:e.kind});
+      }
+    }
+    const nodes = [...nodeMap.values()];
+    const sel = document.getElementById("focusSelect");
+    if (!graphDefaultsApplied && nodes.length > 24) {
+      const top = nodes.filter(n => n.kind === "template").sort((a,b) => b.uses - a.uses)[0];
+      if (top) graphFocus = top.id;
+      graphDefaultsApplied = true;
+    }
+    const prev = graphFocus || sel.value;
+    sel.innerHTML = `<option value="">(all)</option>` + nodes.slice().sort((a,b)=>a.label.localeCompare(b.label))
+      .map(n => `<option value="${esc(n.id)}">${esc(n.label.length>56?n.label.slice(0,55)+"…":n.label)}</option>`).join("");
+    if (prev && [...sel.options].some(o => o.value === prev)) { sel.value = prev; graphFocus = prev; }
+
+    if (!nodes.length) {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".5">No edges match</text>`;
+      return;
+    }
+    layeredLayout(nodes, links, W, H);
+
+    // Fit graph into view.
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for (const n of nodes) {
+      minX=Math.min(minX,n.x-120); maxX=Math.max(maxX,n.x+120);
+      minY=Math.min(minY,n.y-20); maxY=Math.max(maxY,n.y+20);
+    }
+    const bw = Math.max(maxX-minX, 1), bh = Math.max(maxY-minY, 1);
+    const fit = Math.min((W-24)/bw, (H-24)/bh, 1.2);
+    if (!view.manual) {
+      view.scale = fit;
+      view.tx = (W - bw*fit)/2 - minX*fit;
+      view.ty = (H - bh*fit)/2 - minY*fit;
+    }
+
+    const gTransform = `translate(${view.tx},${view.ty}) scale(${view.scale})`;
+    let html = `<g id="viewport" transform="${gTransform}">`;
+    links.forEach((l, i) => {
+      let cls = "link";
+      if (l.broken) cls += " broken"; else if (l.pinned) cls += " pinned"; else if (l.moving) cls += " moving";
+      const mx = (l.source.x + l.target.x) / 2;
+      const my = (l.source.y + l.target.y) / 2;
+      const bend = ((i % 5) - 2) * 8;
+      html += `<path class="${cls}" data-a="${esc(l.source.id)}" data-b="${esc(l.target.id)}" d="M${l.source.x},${l.source.y} Q${mx},${my+bend} ${l.target.x},${l.target.y}"/>`;
+    });
+    for (const n of nodes) {
+      const fill = n.kind==="template"?"var(--accent)":n.kind==="external"?"var(--warn)":"var(--accent-2)";
+      const label = n.short || n.label;
+      const left = n.kind === "project";
+      const tw = Math.min(12 * label.length * 0.55, 140);
+      const tx = left ? n.x - 10 - tw : n.x + 10;
+      const textAnchor = left ? "end" : "start";
+      const textX = left ? n.x - 12 : n.x + 12;
+      html += `<g class="node" data-id="${esc(n.id)}" data-label="${esc(n.label)}">` +
+        `<rect class="lblbg" x="${left ? textX - tw : textX - 2}" y="${n.y - 8}" width="${tw + 4}" height="16" rx="3"/>` +
+        `<circle cx="${n.x}" cy="${n.y}" r="${n.kind==="project"?7:6}" fill="${fill}"/>` +
+        `<text x="${textX}" y="${n.y+3}" text-anchor="${textAnchor}">${esc(label)}</text></g>`;
+    }
+    html += `</g>`;
+    svg.innerHTML = html;
+
+    const setHot = (id) => {
+      svg.querySelectorAll(".node").forEach(g => {
+        const gid = g.getAttribute("data-id");
+        g.classList.toggle("hot", gid === id);
+        const neigh = new Set();
+        svg.querySelectorAll(".link").forEach(l => {
+          if (l.getAttribute("data-a")===id) neigh.add(l.getAttribute("data-b"));
+          if (l.getAttribute("data-b")===id) neigh.add(l.getAttribute("data-a"));
+        });
+        g.classList.toggle("dim", !!id && gid !== id && !neigh.has(gid));
+      });
+      svg.querySelectorAll(".link").forEach(l => {
+        const hot = l.getAttribute("data-a")===id || l.getAttribute("data-b")===id;
+        l.classList.toggle("hot", !!id && hot);
+        l.classList.toggle("dim", !!id && !hot);
+      });
+    };
+    // Initial focus and mouseleave share this rule: only edges touching the focused node stay lit.
+    setHot(graphFocus);
+    svg.querySelectorAll(".node").forEach(g => {
+      g.onmouseenter = () => {
+        tip.style.display="block"; tip.textContent=g.getAttribute("data-label");
+        setHot(g.getAttribute("data-id"));
+      };
+      g.onmousemove = (ev) => {
+        const r=wrap.getBoundingClientRect();
+        tip.style.left=(ev.clientX-r.left+12)+"px"; tip.style.top=(ev.clientY-r.top+12)+"px";
+      };
+      g.onmouseleave = () => { tip.style.display="none"; setHot(graphFocus); };
+      g.onclick = () => {
+        graphFocus = g.getAttribute("data-id");
+        document.getElementById("focusSelect").value = graphFocus;
+        view.manual = false;
+        drawGraph();
+      };
+    });
+  }
+
+  // Pan / zoom
+  (function bindPanZoom() {
+    const svg = document.getElementById("graphSvg");
+    const wrap = document.getElementById("graphWrap");
+    let dragging = false, lx=0, ly=0;
+    // Capturing the pointer on a node would retarget its click to the svg.
+    svg.addEventListener("pointerdown", e => { if (e.target.closest(".node")) return; dragging=true; view.manual=true; lx=e.clientX; ly=e.clientY; svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); });
+    svg.addEventListener("pointerup", e => { dragging=false; svg.classList.remove("dragging"); try{svg.releasePointerCapture(e.pointerId)}catch(_){} });
+    svg.addEventListener("pointermove", e => {
+      if (!dragging) return;
+      view.tx += (e.clientX - lx); view.ty += (e.clientY - ly);
+      lx = e.clientX; ly = e.clientY;
+      const vp = document.getElementById("viewport");
+      if (vp) vp.setAttribute("transform", `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+    });
+    wrap.addEventListener("wheel", e => {
+      e.preventDefault();
+      view.manual = true;
+      const factor = e.deltaY < 0 ? 1.08 : 0.92;
+      view.scale = Math.min(3, Math.max(0.25, view.scale * factor));
+      const vp = document.getElementById("viewport");
+      if (vp) vp.setAttribute("transform", `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+    }, {passive:false});
+    document.getElementById("zoomIn").onclick = () => { view.manual=true; view.scale=Math.min(3,view.scale*1.15); drawGraph(); };
+    document.getElementById("zoomOut").onclick = () => { view.manual=true; view.scale=Math.max(0.25,view.scale/1.15); drawGraph(); };
+    document.getElementById("zoomReset").onclick = () => { view={scale:1,tx:0,ty:0,manual:false}; drawGraph(); };
+    document.getElementById("clearFocus").onclick = () => { graphFocus=""; document.getElementById("focusSelect").value=""; view.manual=false; drawGraph(); };
+    document.getElementById("focusSelect").onchange = (e) => { graphFocus = e.target.value; view.manual=false; drawGraph(); };
+    document.getElementById("hideLocal").onchange = () => { view.manual=false; drawGraph(); };
+  })();
+
+  function refresh() {
+    renderCards(); renderBreakdown(); renderOverview(); renderTemplates(); renderProjects(); renderAudit();
+    if (document.getElementById("view-graph").classList.contains("active")) drawGraph();
+  }
+  document.getElementById("search").addEventListener("input", refresh);
+  window.addEventListener("resize", () => {
+    if (document.getElementById("view-graph").classList.contains("active")) drawGraph();
+  });
+
+  const hash = (location.hash || "#overview").slice(1);
+  refresh();
+  if (["overview","graph","templates","projects","audit"].includes(hash)) showView(hash);
+})();
+</script>
+</body>
+</html>

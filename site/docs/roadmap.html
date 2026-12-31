@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roadmap — ciroots</title>
+  <meta name="description" content="ciroots documentation: Roadmap">
+  <meta name="theme-color" content="#070b10">
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/roadmap.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">
+        <img src="../brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="../#docs">Docs</a></li>
+          <li><a href="../#install">Install</a></li>
+          <li><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="doc-page">
+    <div class="wrap">
+      <p><a href="../">← ciroots</a></p>
+      <article>
+<h1 id="roadmap">Roadmap</h1>
+<p>v0.1 ships the core loop: scan → snapshot → who-uses / impact / audit / HTML report.</p>
+<h2 id="next">Next</h2>
+<ul>
+<li>Richer <code>spec:inputs</code> / include:rules evaluation with a declared variable context file</li>
+<li>Optional fetch+parse for <code>remote:</code> and CI components (with allowlist)</li>
+<li>Job-level impact (which concrete jobs inherit a changed hidden job)</li>
+<li>Consumer CI lint against the template MR head (deferred from 0.1): needs the <code>api</code> scope for <code>POST /ci/lint</code>, and must rewrite include refs to the MR head, including nested ones — linting a consumer's default-branch YAML as is never sees the MR change</li>
+<li>Watch mode / incremental rescan</li>
+<li>GitLab CI component catalog awareness</li>
+<li>Signed snapshot attestation</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>Replacing GitLab CI lint or the pipeline editor</li>
+<li>Writing or mutating CI configs</li>
+<li>Storing secret values from CI files</li>
+</ul>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>ciroots</strong> · Apache-2.0</div>
+      <p class="disclaimer">Not affiliated with GitLab.</p>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>

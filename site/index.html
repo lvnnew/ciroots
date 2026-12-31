@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ciroots — Map shared GitLab CI templates</title>
+  <meta name="description" content="Map shared CI templates across GitLab projects: who uses what, what breaks if you change it. Offline snapshots, impact analysis, audit rules, and HTML reports.">
+  <meta name="theme-color" content="#070b10">
+  <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lvnnew.github.io/ciroots/">
+  <meta property="og:title" content="ciroots — Map shared GitLab CI templates">
+  <meta property="og:description" content="Who uses which shared CI template — and what breaks if you change it. Offline snapshots, impact, audit, HTML report.">
+  <meta property="og:image" content="https://lvnnew.github.io/ciroots/brand/og.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ciroots — Map shared GitLab CI templates">
+  <meta name="twitter:description" content="Who uses which shared CI template — and what breaks if you change it.">
+  <meta name="twitter:image" content="https://lvnnew.github.io/ciroots/brand/og.png">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="./">
+        <img src="brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="#why">Why</a></li>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#report">Report</a></li>
+          <li><a href="#docs">Docs</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+        <a class="btn btn-ghost" href="https://github.com/lvnnew/ciroots">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <div class="eyebrow">GitLab CI include graph</div>
+          <h1><span class="brand-word">ciroots</span><br>Who uses what.</h1>
+          <p class="pitch">Map shared CI templates across GitLab projects — see consumers, impact of a change, and audit unpinned or broken includes from an offline snapshot.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="#install">Install</a>
+            <a class="btn btn-ghost" href="https://github.com/lvnnew/ciroots/releases">Downloads</a>
+          </div>
+        </div>
+        <figure class="terminal" aria-label="CLI demo recording">
+          <div class="terminal-bar" aria-hidden="true">
+            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            <span class="terminal-title">ciroots · demo</span>
+          </div>
+          <div class="terminal-body">
+            <img src="media/demo.gif" width="1200" height="780" alt="Animated ciroots CLI demo: demo, who-uses, impact, and audit on the northwind dataset">
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="why">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>The problem</h2>
+          <p>Shared <code>include:</code> templates power dozens of pipelines. Changing one file can break consumers you never knew about — especially on self-managed GitLab.</p>
+        </div>
+        <div class="why">
+          <article class="why-panel">
+            <h3>Invisible consumers</h3>
+            <p>Project includes, local globs, tags, components, and custom <code>ci_config_path</code> scatter edges across groups. Native UI does not answer “who uses this template?”</p>
+          </article>
+          <article class="why-panel accent">
+            <h3>Change with a blast radius</h3>
+            <p>ciroots scans once into a JSON snapshot, then answers who-uses, impact, audit, and graph offline — without storing CI variable values.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Built for platform teams</h2>
+          <p>One binary. GitLab.com or self-managed. Read-only API. Human tables and machine JSON.</p>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <div class="icon" aria-hidden="true">↘</div>
+            <h3>Impact + MR notes</h3>
+            <p>See which projects move with a branch vs pinned tags. <code>impact --comment-mr</code> keeps one MR note up to date.</p>
+          </article>
+          <article class="feature">
+            <div class="icon" aria-hidden="true">!</div>
+            <h3>Audit rules</h3>
+            <p>Unpinned includes, broken edges, unused template files, version spread, invalid multi-doc YAML — gate with <code>--fail-on</code>.</p>
+          </article>
+          <article class="feature">
+            <div class="icon" aria-hidden="true">⧉</div>
+            <h3>Include graph</h3>
+            <p>Mermaid or DOT from the same snapshot. Focus a template project and share the picture in reviews.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Install in seconds</h2>
+          <p>Binary, Docker, or Go. Same CLI — including <code>ciroots demo</code> on the embedded northwind dataset.</p>
+        </div>
+        <div class="install-box">
+          <div class="tabs" role="tablist" aria-label="Install options">
+            <button type="button" class="tab" role="tab" id="tab-binary" data-install-tab="binary" aria-controls="panel-binary" aria-selected="true">Binary</button>
+            <button type="button" class="tab" role="tab" id="tab-docker" data-install-tab="docker" aria-controls="panel-docker" aria-selected="false">Docker</button>
+            <button type="button" class="tab" role="tab" id="tab-go" data-install-tab="go" aria-controls="panel-go" aria-selected="false">go install</button>
+          </div>
+
+          <div class="code-panel" id="panel-binary" data-install-panel="binary" role="tabpanel" aria-labelledby="tab-binary">
+            <button type="button" class="copy-btn" data-copy="#code-bin">Copy</button>
+            <span class="copy-status" data-live aria-live="polite"></span>
+            <pre id="code-bin"># Linux amd64 — VERSION resolves the latest GitHub release
+VERSION=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/lvnnew/ciroots/releases/latest | sed 's#.*/v##')
+curl -fsSL "https://github.com/lvnnew/ciroots/releases/download/v${VERSION}/ciroots_${VERSION}_linux_amd64.tar.gz" | tar xz ciroots
+sudo install ciroots /usr/local/bin/
+ciroots demo</pre>
+          </div>
+          <div class="code-panel" id="panel-docker" data-install-panel="docker" role="tabpanel" aria-labelledby="tab-docker" hidden>
+            <button type="button" class="copy-btn" data-copy="#code-docker">Copy</button>
+            <span class="copy-status" data-live aria-live="polite"></span>
+            <pre id="code-docker">docker run --rm ghcr.io/lvnnew/ciroots:latest demo
+docker run --rm ghcr.io/lvnnew/ciroots:0.1.1 version
+
+# Scan with a token (CLI-only image — no shell for GitLab script: steps)
+docker run --rm -v "$PWD:/work" -w /work -e CIROOTS_TOKEN -e CIROOTS_URL \
+  ghcr.io/lvnnew/ciroots:latest scan --group mygroup -o snapshot.json</pre>
+          </div>
+          <div class="code-panel" id="panel-go" data-install-panel="go" role="tabpanel" aria-labelledby="tab-go" hidden>
+            <button type="button" class="copy-btn" data-copy="#code-go">Copy</button>
+            <span class="copy-status" data-live aria-live="polite"></span>
+            <pre id="code-go">go install github.com/lvnnew/ciroots/cmd/ciroots@latest
+ciroots demo</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="report">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Live sample HTML report</h2>
+          <p>Generated from the embedded demo dataset on every site deploy. Open fullscreen: <a href="report/">site/report/</a>.</p>
+        </div>
+        <iframe class="report-frame" title="Sample ciroots HTML include report" src="report/index.html" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <section id="self-managed">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Self-managed GitLab</h2>
+          <p>Custom CA, relative URL roots, project/group CI variables on demand — values are never stored in the snapshot.</p>
+        </div>
+        <div class="ci-grid">
+          <div class="code-panel">
+            <button type="button" class="copy-btn" data-copy="#code-sm">Copy</button>
+            <pre id="code-sm">export CIROOTS_URL=https://gitlab.example.com
+export CIROOTS_CA_CERT=/etc/ssl/certs/corp-root.pem
+export CIROOTS_TOKEN=glpat-…   # read_api; api only for --comment-mr
+
+ciroots scan --group platform --ca-cert "$CIROOTS_CA_CERT" \
+  --expand-project-vars -o snapshot.json</pre>
+          </div>
+          <article class="why-panel accent">
+            <h3>Read-only by design</h3>
+            <p>Scan needs <code>read_api</code>. Impact MR comments need <code>api</code>. CI variable expansion is opt-in and only fetches names referenced in include paths.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="ci">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Gate templates in CI</h2>
+          <p>Fail the job when audit findings meet a severity. Schedule a snapshot; comment impact on template MRs.</p>
+        </div>
+        <div class="code-panel">
+          <button type="button" class="copy-btn" data-copy="#code-ci">Copy</button>
+          <pre id="code-ci"># After installing the release binary into a shell image:
+ciroots scan --group "$CI_PROJECT_ROOT_NAMESPACE" -o snapshot.json
+ciroots audit -s snapshot.json --fail-on high --format json
+ciroots impact -s snapshot.json --project "$CI_PROJECT_PATH" \
+  --files templates/go-test.yml --comment-mr "$CI_MERGE_REQUEST_IID"
+
+# Ready-made jobs: ciroots impact --example-job</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="docs">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Docs</h2>
+          <p>Rendered from the repository <code>docs/</code> on each Pages deploy.</p>
+        </div>
+        <div class="doc-links">
+          <a class="doc-link" href="docs/scan.html"><strong>Scan</strong><span>API / local snapshots, variables, TLS</span></a>
+          <a class="doc-link" href="docs/query.html"><strong>Who / what / graph</strong><span>Consumers, Mermaid, DOT</span></a>
+          <a class="doc-link" href="docs/impact.html"><strong>Impact</strong><span>Blast radius and MR notes</span></a>
+          <a class="doc-link" href="docs/audit.html"><strong>Audit</strong><span>Rules and --fail-on</span></a>
+          <a class="doc-link" href="docs/report.html"><strong>Report</strong><span>HTML dashboard</span></a>
+          <a class="doc-link" href="docs/faq.html"><strong>FAQ</strong><span>Limits and design choices</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>FAQ</h2>
+          <p>Short answers — more in <a href="docs/faq.html">docs/faq</a>.</p>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Does ciroots store CI variable values?</summary>
+            <p>No. Snapshots keep structure and include edges. Opt-in <code>--expand-project-vars</code> fetches only referenced names for path expansion and does not persist values.</p>
+          </details>
+          <details>
+            <summary>Are component and remote includes expanded?</summary>
+            <p>They are recorded as edges (visible in graph/audit) but their contents are not fetched. Prefer project/local includes for full who-uses coverage.</p>
+          </details>
+          <details>
+            <summary>GitLab.com and self-managed?</summary>
+            <p>Both. Point <code>CIROOTS_URL</code> at your instance; use <code>--ca-cert</code> for private CAs.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>ciroots</strong>
+        <div>
+          Apache-2.0 ·
+          <a href="https://github.com/lvnnew/ciroots">GitHub</a> ·
+          <a href="https://github.com/lvnnew/ciroots/releases">Releases</a> ·
+          <span id="year"></span>
+        </div>
+      </div>
+      <p class="disclaimer">Not affiliated with GitLab. GitLab is a trademark of its respective owners. Demo data uses invented names (northwind/*).</p>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

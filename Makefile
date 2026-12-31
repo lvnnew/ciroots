@@ -10,7 +10,7 @@ LDFLAGS := -s -w \
 	-X github.com/lvnnew/ciroots/internal/version.Commit=$(COMMIT) \
 	-X github.com/lvnnew/ciroots/internal/version.Date=$(DATE)
 
-.PHONY: build test vet fmt demo report gen-demo clean
+.PHONY: build test vet fmt demo report gen-demo site clean
 
 build:
 	CGO_ENABLED=0 go build -ldflags "$(LDFLAGS)" -o bin/ciroots ./cmd/ciroots
@@ -33,6 +33,14 @@ demo: build
 
 report: build
 	./bin/ciroots report --snapshot examples/demo.json -o report.html
+
+# Refresh site/report, site/docs, and site/media for local preview (Pages workflow does the same).
+site: build
+	mkdir -p site/report site/media site/docs
+	./bin/ciroots report --snapshot examples/demo.json -o site/report/index.html --no-color
+	python3 scripts/site-docs.py
+	cp -f assets/demo.gif site/media/
+	@echo "preview: python3 -m http.server 8765 --directory site"
 
 clean:
 	rm -rf bin/ dist/

@@ -1,0 +1,67 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/**"
+      - "assets/**"
+      - "examples/demo.json"
+      - "scripts/site-docs.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install markdown renderer
+        run: pip install --quiet markdown
+
+      - name: Build ciroots + sample report
+        run: |
+          go build -o /tmp/ciroots ./cmd/ciroots
+          mkdir -p site/report
+          /tmp/ciroots report --snapshot examples/demo.json -o site/report/index.html --no-color
+
+      - name: Render docs to site/docs
+        run: python3 scripts/site-docs.py
+
+      - name: Sync media from assets
+        run: |
+          mkdir -p site/media
+          cp -f assets/demo.gif site/media/
+          if [ -f assets/demo.png ]; then cp -f assets/demo.png site/media/; fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

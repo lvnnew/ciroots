@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>audit — ciroots</title>
+  <meta name="description" content="ciroots documentation: audit">
+  <meta name="theme-color" content="#070b10">
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/audit.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">
+        <img src="../brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="../#docs">Docs</a></li>
+          <li><a href="../#install">Install</a></li>
+          <li><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="doc-page">
+    <div class="wrap">
+      <p><a href="../">← ciroots</a></p>
+      <article>
+<h1 id="audit">audit</h1>
+<p>Static checks over a snapshot.</p>
+<h2 id="live-example">Live example</h2>
+<pre><code class="language-bash">ciroots audit -s snapshot.json
+ciroots audit -s snapshot.json --fail-on high   # exit 2 for CI gates
+ciroots audit -s snapshot.json --format json
+</code></pre>
+<h2 id="rules">Rules</h2>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Severity</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>broken-include</code></td>
+<td>high</td>
+<td>Missing/unreadable include target</td>
+</tr>
+<tr>
+<td><code>invalid-config</code></td>
+<td>high</td>
+<td>CI YAML with more than two documents (GitLab rejects)</td>
+</tr>
+<tr>
+<td><code>empty-glob</code></td>
+<td>high</td>
+<td><code>local:</code> glob matched no files</td>
+</tr>
+<tr>
+<td><code>unpinned-include</code></td>
+<td>medium</td>
+<td>Project/component include on a moving branch</td>
+</tr>
+<tr>
+<td><code>no-access</code></td>
+<td>medium</td>
+<td>CI file returned HTTP 403</td>
+</tr>
+<tr>
+<td><code>version-spread</code></td>
+<td>medium</td>
+<td>Same template included at multiple refs</td>
+</tr>
+<tr>
+<td><code>outdated-ref</code></td>
+<td>low</td>
+<td>Multiple tags in use for one template</td>
+</tr>
+<tr>
+<td><code>unused-template-file</code></td>
+<td>low</td>
+<td>Template-looking file with no consumers</td>
+</tr>
+<tr>
+<td><code>unused-hidden-job</code></td>
+<td>info</td>
+<td>Hidden job never <code>extends</code> / <code>!reference</code>d</td>
+</tr>
+<tr>
+<td><code>no-ci</code></td>
+<td>info</td>
+<td>Project has no CI config</td>
+</tr>
+</tbody>
+</table>
+<p>"Unused" means unused within the snapshot: projects the scan could not read are not counted.</p>
+<p><code>--fail-on critical|high|medium|low|info</code> fails the process (exit 2) when any finding meets the threshold.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>ciroots</strong> · Apache-2.0</div>
+      <p class="disclaimer">Not affiliated with GitLab.</p>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>

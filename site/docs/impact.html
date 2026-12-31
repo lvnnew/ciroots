@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>impact — ciroots</title>
+  <meta name="description" content="ciroots documentation: impact">
+  <meta name="theme-color" content="#070b10">
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/impact.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">
+        <img src="../brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="../#docs">Docs</a></li>
+          <li><a href="../#install">Install</a></li>
+          <li><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="doc-page">
+    <div class="wrap">
+      <p><a href="../">← ciroots</a></p>
+      <article>
+<h1 id="impact">impact</h1>
+<p>Answer: if I change these template files (or this base…head range), which consumer projects are affected — and are they on a moving branch or a pinned tag/sha?</p>
+<p>The result is project/file level. Jobs are not analyzed: it does not tell you which consumer jobs inherit the change (see <a href="roadmap.html">roadmap</a>).</p>
+<h2 id="live-example">Live example</h2>
+<pre><code class="language-bash">ciroots impact --project northwind/ci-templates \
+  --files templates/go-test.yml \
+  -s snapshot.json
+
+ciroots impact --project northwind/ci-templates \
+  --base v1.2.0 --head HEAD \
+  -s snapshot.json --token &quot;$CIROOTS_TOKEN&quot;
+
+ciroots impact --example-job   # print a ready-to-paste .gitlab-ci.yml
+</code></pre>
+<p><code>--example-job</code> pins <code>CIROOTS_VERSION</code> from a published release binary (semver without a leading <code>v</code>). Snapshots, git-describe, and <code>-dev</code> builds resolve GitHub <code>releases/latest</code> at job runtime and verify checksums with an exact filename match (so SBOM lines in the checksums file do not fail the job). Override with <code>--pin-version 0.1.1</code> when you want a fixed download.</p>
+<p>Default output is markdown. Use <code>--format table|json|csv</code> for other formats. When the snapshot has unresolved <code>$variables</code> in includes, the markdown/MR note warns that consumers may be hidden.</p>
+<p>Consumers that use a template through <code>component:</code> or <code>remote:</code> are recorded in the snapshot but not matched by <code>impact</code>.</p>
+<p><code>impact</code> does not validate consumer pipelines against the new template version.</p>
+<h2 id="mr-comment">MR comment</h2>
+<p><code>--comment-mr &lt;iid&gt;</code> creates one note on the merge request and updates it on later runs (own note only, marked <code>&lt;!-- ciroots-impact --&gt;</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GitLab URL</td>
+<td><code>--url</code>, <code>CIROOTS_URL</code>, <code>CI_API_V4_URL</code></td>
+</tr>
+<tr>
+<td>Project of the MR</td>
+<td><code>--project</code> (default); <code>--mr-project</code> when the MR lives elsewhere (path or numeric ID)</td>
+</tr>
+<tr>
+<td>Token</td>
+<td><code>--token</code>, <code>CIROOTS_TOKEN</code> — <code>api</code> scope</td>
+</tr>
+</tbody>
+</table>
+<p><code>CI_JOB_TOKEN</code> cannot write MR notes. Notes authored by another user with the same marker are left alone.</p>
+<h2 id="token-scopes">Token scopes</h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scan</code>, <code>impact --base/--head</code></td>
+<td><code>read_api</code></td>
+</tr>
+<tr>
+<td><code>impact --comment-mr</code></td>
+<td><code>api</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="ci-job">CI job</h2>
+<p><code>ciroots impact --example-job</code> prints two jobs for the templates project:</p>
+<ul>
+<li><code>ciroots-snapshot</code> scans on default-branch pipelines (add a pipeline schedule to keep it fresh) and stores <code>snapshot.json</code> as an artifact;</li>
+<li><code>ciroots-impact</code> runs on merge requests, downloads that artifact and comments on the MR, without rescanning the group.</li>
+</ul>
+<p>Both download a release binary (arch from <code>uname -m</code>, SHA-256 verified) into Alpine (<code>stage: test</code>) — pinned for release builds, or resolved from <code>releases/latest</code> otherwise. GitLab does not create a pipeline whose only jobs are in <code>.pre</code> or <code>.post</code>, so a snapshot-only schedule or an impact-only MR pipeline would never run. If the project defines a custom <code>stages</code> list, change <code>stage: test</code> to one of those stages.</p>
+<ul>
+<li>If the default-branch snapshot artifact is missing or expired, <code>ciroots-impact</code> falls back to a fresh <code>scan</code>.</li>
+<li>A partial scan (exit <code>3</code>) fails the snapshot job; the MR job then rescans or keeps the last successful artifact.</li>
+<li>Override <code>CIROOTS_DOWNLOAD_BASE</code> to point at a local build mirror.</li>
+<li>Least privilege: <code>CIROOTS_TOKEN</code> (<code>api</code>) for the templates project; optional <code>CIROOTS_SCAN_TOKEN</code> (<code>read_api</code>) for consumers.</li>
+<li><code>snapshot.json</code> lists consumer project paths; anyone who can download the templates project's artifacts can see them.</li>
+</ul>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>ciroots</strong> · Apache-2.0</div>
+      <p class="disclaimer">Not affiliated with GitLab.</p>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>
