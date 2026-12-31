@@ -133,8 +133,11 @@ a:hover { color: color-mix(in srgb, var(--sky) 75%, white); }
     grid-template-columns: 1fr auto;
     align-items: center;
   }
-  .nav-links {
+  .nav-inner > nav {
     grid-column: 1 / -1;
+    order: 3;
+  }
+  .nav-links {
     flex-wrap: nowrap;
     overflow-x: auto;
     justify-content: flex-start;
