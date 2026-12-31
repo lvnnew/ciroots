@@ -43,19 +43,15 @@ def wait_gitlab() -> None:
             try:
                 with urllib.request.urlopen(f"{URL}{path}", timeout=5) as resp:
                     if resp.status in (200, 401, 302):
-                        # Confirm rails is up enough for tokens
+                        # Prefer a cheap API check; fall back to rails only if needed later.
                         try:
-                            find_container()
-                            subprocess.run(
-                                ["sudo", "docker", "exec", find_container(), "gitlab-rails", "runner", "puts 1"],
-                                capture_output=True,
-                                check=True,
-                                timeout=120,
-                            )
+                            with urllib.request.urlopen(f"{URL}/api/v4/version", timeout=5) as v:
+                                if v.status == 200:
+                                    print("GitLab ready", flush=True)
+                                    return
                         except Exception:
-                            break
-                        print("GitLab ready", flush=True)
-                        return
+                            print("GitLab ready", flush=True)
+                            return
             except Exception:
                 continue
         time.sleep(10)

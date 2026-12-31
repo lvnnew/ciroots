@@ -145,18 +145,10 @@ def main() -> int:
     input_edges = [
         e
         for e in edges
-        if e.get("from_project") == "acme/platform/ci-templates"
+        if str(e.get("from") or "").endswith("templates/input-wrapper.yml")
         and e.get("to_path") == "templates/nested-child.yml"
         and not e.get("unresolved")
     ]
-    # Also accept edges from input-wrapper file key
-    if not input_edges:
-        input_edges = [
-            e
-            for e in edges
-            if str(e.get("from") or "").endswith("templates/input-wrapper.yml")
-            and e.get("to_path") == "templates/nested-child.yml"
-        ]
     note("$[[ inputs ]] include path resolved", len(input_edges) >= 1, json.dumps(input_edges[:1])[:180])
 
     noci_files = [f for f in files if f.get("project") == "acme/apps/no-ci"]
@@ -322,38 +314,67 @@ def main() -> int:
         ]
         note("project CI vars expand include", len(vedges) >= 1, json.dumps(vedges[:1])[:180])
 
-    # SIGINT → partial snapshot (exit 3)
+    # SIGINT → partial snapshot (exit 3). Use concurrency 1 so the window is wide enough.
     partial = ROOT / "snapshot-partial.json"
     if partial.exists():
         partial.unlink()
     proc = subprocess.Popen(
-        [bin, "scan", "--group", group, "--url", url, "--token", read_token, "-o", str(partial), "-v"],
+        [
+            bin,
+            "scan",
+            "--group",
+            group,
+            "--url",
+            url,
+            "--token",
+            read_token,
+            "-o",
+            str(partial),
+            "-v",
+            "--concurrency",
+            "1",
+            "--discover-templates=false",
+        ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        bufsize=1,
     )
-    # Wait until scanning starts, then interrupt.
-    deadline = time.time() + 30
-    saw = False
-    while time.time() < deadline:
-        if proc.poll() is not None:
-            break
-        # Give listing a moment then SIGINT
-        time.sleep(0.4)
-        if not saw:
-            saw = True
-            time.sleep(0.8)
+    # Interrupt as soon as project fetching starts (after listing).
+    err_buf: list[str] = []
+    sent = False
+    deadline = time.time() + 45
+
+    def _reader() -> None:
+        assert proc.stderr is not None
+        for line in proc.stderr:
+            err_buf.append(line)
+            if (not sent) and ("scanning " in line or "] " in line and "/" in line):
+                break
+
+    t = __import__("threading").Thread(target=_reader, daemon=True)
+    t.start()
+    while time.time() < deadline and proc.poll() is None and not sent:
+        joined = "".join(err_buf)
+        if "scanning " in joined or ("[" in joined and "/" in joined and "]" in joined):
+            time.sleep(0.05)
             proc.send_signal(signal.SIGINT)
+            sent = True
             break
+        time.sleep(0.05)
+    if not sent and proc.poll() is None:
+        proc.send_signal(signal.SIGINT)
+        sent = True
     try:
-        out, err = proc.communicate(timeout=60)
+        out, err2 = proc.communicate(timeout=90)
     except subprocess.TimeoutExpired:
         proc.kill()
-        out, err = proc.communicate()
+        out, err2 = proc.communicate()
+    err = "".join(err_buf) + (err2 or "")
     note(
         "SIGINT writes partial snapshot",
         proc.returncode == 3 and partial.exists(),
-        f"exit={proc.returncode} exists={partial.exists()} err={err[-180:]}",
+        f"exit={proc.returncode} sent={sent} exists={partial.exists()} err={err[-220:]}",
     )
     if partial.exists():
         pdata = json.loads(partial.read_text())
@@ -363,6 +384,8 @@ def main() -> int:
             and "interrupt" in str(pdata.get("meta", {}).get("partial_reason") or "").lower(),
             json.dumps(pdata.get("meta", {}))[:160],
         )
+    else:
+        note("partial meta.interrupted", False, "no partial file")
 
     html = ROOT / "report.html"
     r = run([bin, "report", "-s", str(snap), "-o", str(html)])
