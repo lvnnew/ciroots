@@ -1,0 +1,7 @@
+# GitLab CE rejects 3+ YAML documents; ciroots must not expand includes.
+doc: one
+---
+doc: two
+---
+include:
+  - local: templates/nested-child.yml

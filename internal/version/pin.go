@@ -5,44 +5,77 @@ import (
 	"strings"
 )
 
-// FallbackRelease is used when Version is a bare commit / non-semver (untagged make build).
-// Bump alongside CHANGELOG when cutting a release so --example-job stays downloadable.
-const FallbackRelease = "0.1.0"
-
 // gitDescribeSuffix matches "-N-gHEX" (+ optional -dirty) after a semver core.
 var gitDescribeSuffix = regexp.MustCompile(`^(\d+\.\d+\.\d+)-\d+-g[0-9a-f]+(?:-dirty)?$`)
 
-var semverStart = regexp.MustCompile(`^\d+\.\d+\.\d+`)
+// publishedRelease matches a goreleaser release version (optional prerelease like -rc.1),
+// but not SNAPSHOT / dirty / git-describe debris.
+var publishedRelease = regexp.MustCompile(`^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)(?:\.\d+)*)?$`)
 
-// ReleasePin normalizes an embedded version string for download URLs and archive
-// names that match goreleaser assets (semver without a leading "v").
-//
-// Examples:
-//
-//	v0.1.0-2-g1209080 → 0.1.0
-//	0.1.0-dev         → 0.1.0
-//	v0.1.1            → 0.1.1
-//	0.1.1-rc.1        → 0.1.1-rc.1  (pre-release tags kept)
-//	1209080 / dirty SHA → FallbackRelease (use --pin-version to override)
-func ReleasePin(v string) string {
+// NormalizeVersion strips a leading "v" and "+build" metadata.
+func NormalizeVersion(v string) string {
 	v = strings.TrimSpace(v)
-	if v == "" || v == "unknown" {
-		return FallbackRelease
-	}
 	v = strings.TrimPrefix(v, "v")
 	if i := strings.Index(v, "+"); i >= 0 {
 		v = v[:i]
+	}
+	return v
+}
+
+// IsPublishedRelease reports whether v is a pin that matches goreleaser release assets
+// (not a snapshot, git-describe, -dev, or bare SHA).
+func IsPublishedRelease(v string) bool {
+	v = NormalizeVersion(v)
+	if v == "" || v == "unknown" {
+		return false
+	}
+	low := strings.ToLower(v)
+	if strings.Contains(low, "snapshot") || strings.Contains(low, "dirty") {
+		return false
+	}
+	if gitDescribeSuffix.MatchString(v) {
+		return false
+	}
+	if strings.HasSuffix(v, "-dev") {
+		return false
+	}
+	return publishedRelease.MatchString(v)
+}
+
+// PublishedPin returns the download pin for a release binary, or ok=false for
+// snapshots / git-describe / -dev / bare SHAs (use runtime latest or --pin-version).
+func PublishedPin(v string) (pin string, ok bool) {
+	v = NormalizeVersion(v)
+	if !IsPublishedRelease(v) {
+		return "", false
+	}
+	return v, true
+}
+
+// Pin returns a published pin for the running binary, or "" when the build is not a release.
+func Pin() string {
+	p, ok := PublishedPin(Version)
+	if !ok {
+		return ""
+	}
+	return p
+}
+
+// ReleasePin normalizes an explicit --pin-version (always strips leading v).
+// Unlike Pin, it accepts user-supplied values even when Version is a snapshot.
+func ReleasePin(v string) string {
+	v = NormalizeVersion(v)
+	if v == "" || v == "unknown" {
+		return ""
 	}
 	if m := gitDescribeSuffix.FindStringSubmatch(v); m != nil {
 		return m[1]
 	}
 	v = strings.TrimSuffix(v, "-dirty")
 	v = strings.TrimSuffix(v, "-dev")
-	if v == "" || !semverStart.MatchString(v) {
-		return FallbackRelease
+	low := strings.ToLower(v)
+	if i := strings.Index(low, "-snapshot"); i >= 0 {
+		v = v[:i]
 	}
 	return v
 }
-
-// Pin is ReleasePin(Version) for the running binary.
-func Pin() string { return ReleasePin(Version) }

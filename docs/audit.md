@@ -15,6 +15,7 @@ ciroots audit -s snapshot.json --format json
 | Rule | Severity | Meaning |
 |------|----------|---------|
 | `broken-include` | high | Missing/unreadable include target |
+| `invalid-config` | high | CI YAML with more than two documents (GitLab rejects) |
 | `empty-glob` | high | `local:` glob matched no files |
 | `unpinned-include` | medium | Project/component include on a moving branch |
 | `no-access` | medium | CI file returned HTTP 403 |

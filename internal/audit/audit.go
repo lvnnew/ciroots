@@ -54,6 +54,7 @@ func Run(snap *snapshot.Snapshot) *Report {
 	findings = append(findings, versionSpread(snap)...)
 	findings = append(findings, outdatedHints(snap)...)
 	findings = append(findings, includeLimitExceeded(snap)...)
+	findings = append(findings, invalidConfig(snap)...)
 
 	sort.Slice(findings, func(i, j int) bool {
 		if severityOrder[findings[i].Severity] != severityOrder[findings[j].Severity] {
@@ -193,7 +194,7 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 	}
 	idx := snap.Index()
 	for _, f := range snap.Files {
-		if f.NoCI || f.Forbidden || f.External || f.NotScanned {
+		if f.NoCI || f.Forbidden || f.External || f.NotScanned || f.InvalidConfig {
 			continue
 		}
 		if !f.Broken {
@@ -213,6 +214,28 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 			Ref:      f.Ref,
 			Message:  fmt.Sprintf("CI file %s is missing or unreadable", f.Path),
 			Evidence: f.Error,
+		})
+	}
+	return out
+}
+
+func invalidConfig(snap *snapshot.Snapshot) []Finding {
+	var out []Finding
+	n := 0
+	for _, f := range snap.Files {
+		if !f.InvalidConfig {
+			continue
+		}
+		n++
+		out = append(out, Finding{
+			ID:       fmt.Sprintf("invalid-config-%d", n),
+			Rule:     "invalid-config",
+			Severity: SeverityHigh,
+			Project:  f.ProjectPath,
+			File:     f.Path,
+			Ref:      f.Ref,
+			Message:  f.Error,
+			Evidence: "GitLab rejects CI configs with more than two YAML documents",
 		})
 	}
 	return out

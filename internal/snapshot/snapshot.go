@@ -48,22 +48,23 @@ type Project struct {
 
 // File is a CI YAML file discovered during scan (sanitized — no secret values).
 type File struct {
-	Key         string   `json:"key"` // project@ref:path
-	ProjectPath string   `json:"project"`
-	Path        string   `json:"path"`
-	Ref         string   `json:"ref"`
-	RefKind     string   `json:"ref_kind,omitempty"` // branch|tag|sha|unknown
-	SHA         string   `json:"sha,omitempty"`
-	Jobs        []Job    `json:"jobs,omitempty"`
-	Stages      []string `json:"stages,omitempty"`
-	HasSpec     bool     `json:"has_spec,omitempty"`
-	InputKeys   []string `json:"input_keys,omitempty"` // keys only, never values
-	Broken      bool     `json:"broken,omitempty"`
-	NoCI        bool     `json:"no_ci,omitempty"`       // project has no CI config (not an error)
-	Forbidden   bool     `json:"forbidden,omitempty"`   // 403 / no access
-	External    bool     `json:"external,omitempty"`    // recorded but not fetched (e.g. template offline)
-	NotScanned  bool     `json:"not_scanned,omitempty"` // cut off by timeout/interrupt/rate limit
-	Error       string   `json:"error,omitempty"`
+	Key           string   `json:"key"` // project@ref:path
+	ProjectPath   string   `json:"project"`
+	Path          string   `json:"path"`
+	Ref           string   `json:"ref"`
+	RefKind       string   `json:"ref_kind,omitempty"` // branch|tag|sha|unknown
+	SHA           string   `json:"sha,omitempty"`
+	Jobs          []Job    `json:"jobs,omitempty"`
+	Stages        []string `json:"stages,omitempty"`
+	HasSpec       bool     `json:"has_spec,omitempty"`
+	InputKeys     []string `json:"input_keys,omitempty"` // keys only, never values
+	Broken        bool     `json:"broken,omitempty"`
+	InvalidConfig bool     `json:"invalid_config,omitempty"` // e.g. >2 YAML documents (GitLab rejects)
+	NoCI          bool     `json:"no_ci,omitempty"`          // project has no CI config (not an error)
+	Forbidden     bool     `json:"forbidden,omitempty"`      // 403 / no access
+	External      bool     `json:"external,omitempty"`       // recorded but not fetched (e.g. template offline)
+	NotScanned    bool     `json:"not_scanned,omitempty"`    // cut off by timeout/interrupt/rate limit
+	Error         string   `json:"error,omitempty"`
 }
 
 type Job struct {
