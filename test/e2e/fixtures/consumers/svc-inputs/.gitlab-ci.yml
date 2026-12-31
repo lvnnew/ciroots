@@ -1,6 +1,6 @@
 # Exercises $[[ inputs.x ]] expansion in include paths.
 include:
-  - project: acme/ci-templates
+  - project: acme/platform/ci-templates
     file: templates/input-wrapper.yml
     ref: main
     inputs:
