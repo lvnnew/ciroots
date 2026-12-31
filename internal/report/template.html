@@ -132,6 +132,7 @@ footer { padding: 28px 20px; color: var(--muted); font-size: 12px; text-align: c
 </header>
 <main>
   <div id="partialBanner" class="banner" style="display:none"></div>
+  <div id="unresolvedBanner" class="banner" style="display:none"></div>
   <section id="view-overview" class="view active">
     <div class="cards" id="cards"></div>
     <div class="grid2">
@@ -230,6 +231,12 @@ const DATA = __CIROOTS_DATA__;
   document.getElementById("subtitle").textContent =
     (DATA.group_path || DATA.source || "") + (DATA.tool_version ? " · " + DATA.tool_version : "");
 
+  if (DATA.unresolved_includes > 0 || DATA.unresolved_warning) {
+    const u = document.getElementById("unresolvedBanner");
+    u.style.display = "block";
+    u.textContent = DATA.unresolved_warning ||
+      (DATA.unresolved_includes + " unresolved include(s) may hide consumers");
+  }
   if (DATA.partial || (DATA.warnings || []).some(w => String(w).includes("partial"))) {
     const b = document.getElementById("partialBanner");
     b.style.display = "block";

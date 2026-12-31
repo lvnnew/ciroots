@@ -1,0 +1,7 @@
+spec:
+  inputs:
+    leaf:
+      default: templates/nested-child.yml
+
+include:
+  - local: $[[ inputs.leaf ]]

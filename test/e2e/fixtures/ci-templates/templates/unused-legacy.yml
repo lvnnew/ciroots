@@ -1,0 +1,4 @@
+# Intentionally unreferenced — unused-template-file audit signal.
+.unused-legacy:
+  script:
+    - echo "orphan template"

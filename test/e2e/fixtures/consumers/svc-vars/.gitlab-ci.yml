@@ -1,0 +1,12 @@
+# Project CI variables PROJ_TPL / PROJ_FILE / PROJ_REF (set via API in seed).
+# YAML variables: are intentionally NOT used here — GitLab does not expand those
+# the same way for include paths; ciroots must not invent them either.
+include:
+  - project: $PROJ_TPL
+    file: $PROJ_FILE
+    ref: $PROJ_REF
+
+job:
+  extends: .go-test
+  script:
+    - echo vars-ok

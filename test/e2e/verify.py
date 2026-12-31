@@ -5,8 +5,10 @@ from __future__ import annotations
 import base64
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -123,10 +125,39 @@ def main() -> int:
     note("scan sees templates project", templates in projects, templates)
     note("scan skips archived by default", "acme/apps/legacy-svc" not in projects)
     note(
-        "scan includes ~10 consumers",
-        sum(1 for p in projects if p.startswith("acme/apps/svc-")) >= 9,
+        "scan includes consumers",
+        sum(1 for p in projects if p.startswith("acme/apps/svc-")) >= 12,
         str(sorted(p for p in projects if "svc-" in p)),
     )
+
+    orphan = [f for f in files if f.get("path") == "templates/unused-legacy.yml"]
+    note("discover-templates registers unused-legacy.yml", len(orphan) >= 1, str(orphan[:1])[:120])
+
+    broken_edges = [
+        e
+        for e in edges
+        if e.get("from_project") == "acme/apps/svc-broken"
+        and e.get("broken")
+        and "does-not-exist" in str(e.get("to_path") or "")
+    ]
+    note("broken include marks consumer edge", len(broken_edges) >= 1, json.dumps(broken_edges[:1])[:180])
+
+    input_edges = [
+        e
+        for e in edges
+        if e.get("from_project") == "acme/platform/ci-templates"
+        and e.get("to_path") == "templates/nested-child.yml"
+        and not e.get("unresolved")
+    ]
+    # Also accept edges from input-wrapper file key
+    if not input_edges:
+        input_edges = [
+            e
+            for e in edges
+            if str(e.get("from") or "").endswith("templates/input-wrapper.yml")
+            and e.get("to_path") == "templates/nested-child.yml"
+        ]
+    note("$[[ inputs ]] include path resolved", len(input_edges) >= 1, json.dumps(input_edges[:1])[:180])
 
     noci_files = [f for f in files if f.get("project") == "acme/apps/no-ci"]
     note(
@@ -228,10 +259,11 @@ def main() -> int:
         and "go install" not in r.stdout
         and "uname -m" in r.stdout
         and "sha256sum" in r.stdout
+        and 'grep -E "  ${ARCHIVE}$"' in r.stdout
         and "stage: test" in r.stdout
         and "stage: .pre" not in r.stdout
         and "stage: .post" not in r.stdout,
-        "arch+checksum+stage test",
+        "arch+exact-checksum+stage test",
     )
 
     r = run([bin, "audit", "-s", str(snap), "--format", "json"])
@@ -250,6 +282,87 @@ def main() -> int:
             if "@" in proj and ref and ref in proj:
                 dup = True
         note("component findings no version dup", not dup)
+        unused = [f for f in findings if f.get("rule") == "unused-template-file"]
+        note("unused-template-file fires", len(unused) >= 1, json.dumps(unused[:1])[:160])
+        broken_consumer = [
+            f
+            for f in findings
+            if f.get("rule") == "broken-include" and f.get("project") == "acme/apps/svc-broken"
+        ]
+        note("broken-include attributed to consumer", len(broken_consumer) >= 1, json.dumps(broken_consumer[:1])[:160])
+
+    # Project CI variables require --expand-project-vars
+    snap_vars = ROOT / "snapshot-expand-vars.json"
+    r = run(
+        [
+            bin,
+            "scan",
+            "--project",
+            "acme/apps/svc-vars",
+            "--project",
+            templates,
+            "--url",
+            url,
+            "--token",
+            read_token,
+            "--expand-project-vars",
+            "-o",
+            str(snap_vars),
+        ],
+    )
+    note("scan --expand-project-vars", r.returncode == 0)
+    if r.returncode == 0:
+        vdata = json.loads(snap_vars.read_text())
+        vedges = [
+            e
+            for e in vdata.get("edges", [])
+            if e.get("from_project") == "acme/apps/svc-vars"
+            and e.get("to_path") == "templates/go-test.yml"
+            and not e.get("unresolved")
+        ]
+        note("project CI vars expand include", len(vedges) >= 1, json.dumps(vedges[:1])[:180])
+
+    # SIGINT → partial snapshot (exit 3)
+    partial = ROOT / "snapshot-partial.json"
+    if partial.exists():
+        partial.unlink()
+    proc = subprocess.Popen(
+        [bin, "scan", "--group", group, "--url", url, "--token", read_token, "-o", str(partial), "-v"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    # Wait until scanning starts, then interrupt.
+    deadline = time.time() + 30
+    saw = False
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            break
+        # Give listing a moment then SIGINT
+        time.sleep(0.4)
+        if not saw:
+            saw = True
+            time.sleep(0.8)
+            proc.send_signal(signal.SIGINT)
+            break
+    try:
+        out, err = proc.communicate(timeout=60)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, err = proc.communicate()
+    note(
+        "SIGINT writes partial snapshot",
+        proc.returncode == 3 and partial.exists(),
+        f"exit={proc.returncode} exists={partial.exists()} err={err[-180:]}",
+    )
+    if partial.exists():
+        pdata = json.loads(partial.read_text())
+        note(
+            "partial meta.interrupted",
+            pdata.get("meta", {}).get("partial") is True
+            and "interrupt" in str(pdata.get("meta", {}).get("partial_reason") or "").lower(),
+            json.dumps(pdata.get("meta", {}))[:160],
+        )
 
     html = ROOT / "report.html"
     r = run([bin, "report", "-s", str(snap), "-o", str(html)])

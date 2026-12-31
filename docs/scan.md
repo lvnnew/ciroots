@@ -28,9 +28,17 @@ ciroots scan --local ./checkouts -o snap.json
 | `--concurrency` | Bounded parallel fetches (default 8) |
 | `--fetch-remote` | Also download `remote:` includes (off by default) |
 | `--timeout` | Overall deadline (e.g. `10m`); see [Timeout](#timeout) |
+| `--var KEY=VALUE` | Known CI variable for include-path expansion (repeatable; values are never stored in the snapshot) |
+| `--vars-file` | File of `KEY=VALUE` lines for the same purpose |
+| `--expand-project-vars` | Opt-in: fetch **only** referenced project/group CI variables (never lists or stores others) |
+| `--discover-templates` | Walk template repos for unreferenced YAML (default on; `--discover-templates=false` to disable) |
+| `--template-project` | Explicit template project path to walk (repeatable) |
+| `--ca-cert` / `CIROOTS_CA_CERT` | PEM CA bundle for TLS to self-signed GitLab |
 | `-o` | Output path (default `snapshot.json`) |
 
 Respects custom `ci_config_path` and rate-limit headers.
+
+**Include path expansion:** predefined GitLab CI variables (`CI_SERVER_*`, `CI_PROJECT_*`, `CI_DEFAULT_BRANCH`, …), `$[[ inputs.x ]]`, optional `--var`/`--vars-file`, and opt-in `--expand-project-vars`. Same-file YAML `variables:` are **not** expanded — GitLab does not use them for include paths either. Unresolved `$vars` leave an edge with `unresolved` names; `who-uses` / `impact` / the HTML report warn that they may hide consumers.
 
 ### Rate limits (HTTP 429)
 

@@ -56,6 +56,7 @@ type Include struct {
 
 var (
 	varPattern   = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
+	inputPattern = regexp.MustCompile(`\$\[\[\s*inputs\.([A-Za-z0-9_-]+)\s*\]\]`)
 	referenceTag = regexp.MustCompile(`!reference\s*\[([^\]]+)\]`)
 )
 
@@ -353,6 +354,8 @@ func appendUnique(ss []string, s string) []string {
 }
 
 // ExpandKnown replaces $VAR / ${VAR} when present in known; returns unresolved names.
+// Does not expand YAML `variables:` — GitLab also does not use same-file YAML variables
+// for include path expansion the way project/predefined CI variables work.
 func ExpandKnown(s string, known map[string]string) (expanded string, unresolved []string) {
 	unresolved = []string{}
 	expanded = varPattern.ReplaceAllStringFunc(s, func(m string) string {
@@ -368,4 +371,37 @@ func ExpandKnown(s string, known map[string]string) (expanded string, unresolved
 		return m
 	})
 	return expanded, unresolved
+}
+
+// ExpandInputs replaces $[[ inputs.name ]] using the include's inputs map.
+func ExpandInputs(s string, inputs map[string]string) (expanded string, unresolved []string) {
+	unresolved = []string{}
+	if inputs == nil {
+		inputs = map[string]string{}
+	}
+	expanded = inputPattern.ReplaceAllStringFunc(s, func(m string) string {
+		sub := inputPattern.FindStringSubmatch(m)
+		if len(sub) < 2 {
+			return m
+		}
+		name := sub[1]
+		if v, ok := inputs[name]; ok {
+			return v
+		}
+		unresolved = appendUnique(unresolved, "inputs."+name)
+		return m
+	})
+	return expanded, unresolved
+}
+
+// ExpandPath expands $[[ inputs.x ]] then $VAR / ${VAR}. Values from YAML `variables:` are never used.
+func ExpandPath(s string, known map[string]string, inputs map[string]string) (expanded string, unresolved []string) {
+	expanded, u1 := ExpandInputs(s, inputs)
+	expanded, u2 := ExpandKnown(expanded, known)
+	return expanded, append(u1, u2...)
+}
+
+// HasUnresolved reports whether s still contains $VAR or $[[ inputs.x ]] placeholders.
+func HasUnresolved(s string) bool {
+	return strings.Contains(s, "$")
 }
