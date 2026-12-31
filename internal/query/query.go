@@ -441,3 +441,30 @@ func firstNonEmpty(ss ...string) string {
 	}
 	return ""
 }
+
+// CountUnresolvedIncludes returns how many edges still have unresolved $vars / $[[ inputs ]].
+func CountUnresolvedIncludes(snap *snapshot.Snapshot) int {
+	if snap == nil {
+		return 0
+	}
+	n := 0
+	for _, e := range snap.Edges {
+		if len(e.Unresolved) > 0 {
+			n++
+			continue
+		}
+		if strings.Contains(e.ToPath, "$") || strings.Contains(e.ToProject, "$") || strings.Contains(e.ToRef, "$") ||
+			strings.Contains(e.Component, "$") || strings.Contains(e.RemoteURL, "$") {
+			n++
+		}
+	}
+	return n
+}
+
+// UnresolvedWarning is the shared warning text for impact / who-uses / report.
+func UnresolvedWarning(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d unresolved include(s) may hide consumers — re-scan with --var/--vars-file and/or --expand-project-vars", n)
+}

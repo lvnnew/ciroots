@@ -68,6 +68,12 @@ func newImpactCmd() *cobra.Command {
 			// Compare works anonymously for public projects.
 			if comment || (len(files) == 0 && base != "" && head != "") {
 				client = gitlab.New(baseURL, token)
+				ca := os.Getenv("CIROOTS_CA_CERT")
+				if ca != "" {
+					if err := client.SetCACertFile(ca); err != nil {
+						return err
+					}
+				}
 			}
 			ctx := cmd.Context()
 			if ctx == nil {
@@ -135,6 +141,9 @@ func printImpact(res *impact.Result) error {
 			res.Project, len(res.Affected), res.Moving, res.Pinned, res.Local))
 		if res.Partial {
 			_, _ = fmt.Fprintf(os.Stderr, "warning: partial snapshot (%s) — impact may be incomplete\n", res.PartialReason)
+		}
+		if res.UnresolvedIncludes > 0 {
+			_, _ = fmt.Fprintf(os.Stderr, "warning: %d unresolved include(s) may hide consumers\n", res.UnresolvedIncludes)
 		}
 		output.PrintTable(o, []string{"CONSUMER", "FILE", "TEMPLATE", "REF", "PIN"}, rows)
 		return nil

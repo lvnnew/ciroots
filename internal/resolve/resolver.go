@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	MaxIncludeDepth = 100
-	MaxFilesPerScan = 50000
-	DefaultCIPath   = ".gitlab-ci.yml"
+	MaxIncludeDepth   = 100
+	MaxNestedIncludes = 150 // GitLab nested include limit
+	MaxFilesPerScan   = 50000
+	DefaultCIPath     = ".gitlab-ci.yml"
 )
 
 // FileFetcher loads CI file bytes.
@@ -28,14 +29,21 @@ type FileFetcher interface {
 	RefKind(ctx context.Context, project, ref string) (kind, sha string, err error)
 }
 
+// VarResolver looks up a single referenced CI/CD variable (project/group).
+// Implementations must fetch only the named key and must not persist unrelated values.
+type VarResolver func(ctx context.Context, project, key string) (value string, ok bool)
+
 // Options controls resolution.
 type Options struct {
 	FetchRemotes        bool
 	KnownVars           map[string]string
+	ResolveVar          VarResolver // opt-in: resolve referenced project/group CI variables
+	BaseURL             string      // for predefined CI_SERVER_* / CI_API_V4_URL
 	Concurrency         int
 	OnProgress          func(msg string)
 	RecordTemplatesOnly bool              // local mode: don't fetch gitlab-org templates
 	DefaultBranches     map[string]string // project → default branch (for empty refs)
+	ProjectIDs          map[string]int64  // path → numeric id (CI_PROJECT_ID)
 }
 
 // Engine builds a snapshot graph from root projects.
@@ -43,13 +51,15 @@ type Engine struct {
 	Fetcher FileFetcher
 	Opts    Options
 
-	mu        sync.Mutex
-	files     map[string]*snapshot.File
-	edges     []snapshot.Edge
-	warnings  []string
-	edgeSeq   int64
-	visiting  map[string]int
-	fileCount int
+	mu            sync.Mutex
+	files         map[string]*snapshot.File
+	edges         []snapshot.Edge
+	warnings      []string
+	edgeSeq       int64
+	visiting      map[string]int
+	fileCount     int
+	includeCounts map[string]int // root project path → nested include count
+	currentRoot   string
 }
 
 func NewEngine(f FileFetcher, opts Options) *Engine {
@@ -78,6 +88,13 @@ func (e *Engine) ResolveProject(ctx context.Context, proj snapshot.Project) erro
 	}
 	e.mu.Lock()
 	e.Opts.DefaultBranches[proj.Path] = ref
+	e.currentRoot = proj.Path
+	if e.Opts.ProjectIDs == nil {
+		e.Opts.ProjectIDs = map[string]int64{}
+	}
+	if proj.ID != 0 {
+		e.Opts.ProjectIDs[proj.Path] = proj.ID
+	}
 	e.mu.Unlock()
 
 	cfg := ParseCIConfigPath(proj.CIConfigPath)
@@ -116,14 +133,18 @@ func (e *Engine) ResolveProject(ctx context.Context, proj snapshot.Project) erro
 			RefKind: refKind, Moving: moving, Pinned: pinned,
 			Extra: map[string]string{"via": "ci_config_path"},
 		})
-		return e.resolveFile(ctx, cfg.OtherProject, cfg.OtherPath, otherRef, 0, rootKey)
+		if err := e.resolveFile(ctx, cfg.OtherProject, cfg.OtherPath, otherRef, 0, rootKey, nil); err != nil {
+			return err
+		}
+		e.markEdgeBrokenIfNeeded(rootKey, toKey)
+		return nil
 	}
 
 	ciPath := cfg.LocalPath
 	if ciPath == "" {
 		ciPath = DefaultCIPath
 	}
-	return e.resolveFile(ctx, proj.Path, ciPath, ref, 0, "")
+	return e.resolveFile(ctx, proj.Path, ciPath, ref, 0, "", nil)
 }
 
 func (e *Engine) ensurePlaceholder(key, project, filePath, ref string) {
@@ -138,7 +159,7 @@ func (e *Engine) ensurePlaceholder(key, project, filePath, ref string) {
 	e.fileCount++
 }
 
-func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string, depth int, fromKey string) error {
+func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string, depth int, fromKey string, inputs map[string]string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -257,7 +278,7 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 	e.mu.Unlock()
 
 	for _, inc := range parsed.Includes {
-		if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, ""); err != nil {
+		if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, "", inputs); err != nil {
 			return err
 		}
 	}
@@ -266,7 +287,7 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 			continue
 		}
 		for _, inc := range j.Trigger.Include {
-			if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, j.Name); err != nil {
+			if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, j.Name, inputs); err != nil {
 				return err
 			}
 		}
@@ -275,31 +296,30 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 	return nil
 }
 
-func (e *Engine) handleInclude(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob string) error {
+func (e *Engine) handleInclude(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob string, fileInputs map[string]string) error {
 	edgeKind := inc.Kind
 	if consumerJob != "" && edgeKind != "" {
 		edgeKind = "trigger"
 	}
 	switch inc.Kind {
 	case "local":
-		return e.includeLocal(ctx, curProject, curPath, curRef, fromKey, inc, depth, consumerJob, edgeKind)
+		return e.includeLocal(ctx, curProject, curPath, curRef, fromKey, inc, depth, consumerJob, edgeKind, fileInputs)
 	case "project":
-		return e.includeProject(ctx, curProject, curPath, curRef, fromKey, inc, depth, consumerJob, edgeKind)
+		return e.includeProject(ctx, curProject, curPath, curRef, fromKey, inc, depth, consumerJob, edgeKind, fileInputs)
 	case "template":
-		return e.includeTemplate(ctx, curProject, curPath, curRef, fromKey, inc, depth, consumerJob, edgeKind)
+		return e.includeTemplate(ctx, curProject, curPath, curRef, fromKey, inc, depth, consumerJob, edgeKind, fileInputs)
 	case "component":
-		return e.recordComponent(fromKey, curProject, curPath, curRef, inc, depth, consumerJob, edgeKind)
+		return e.recordComponent(fromKey, curProject, curPath, curRef, inc, depth, consumerJob, edgeKind, fileInputs)
 	case "remote":
-		return e.recordRemote(fromKey, curProject, curPath, curRef, inc, depth, consumerJob, edgeKind)
+		return e.recordRemote(fromKey, curProject, curPath, curRef, inc, depth, consumerJob, edgeKind, fileInputs)
 	default:
 		e.warn(fmt.Sprintf("unknown include kind from %s: %+v", fromKey, inc))
 		return nil
 	}
 }
 
-func (e *Engine) includeLocal(ctx context.Context, project, curPath, ref, fromKey string, inc Include, depth int, consumerJob, edgeKind string) error {
-	local := inc.Local
-	expanded, unresolved := ExpandKnown(local, e.Opts.KnownVars)
+func (e *Engine) includeLocal(ctx context.Context, project, curPath, ref, fromKey string, inc Include, depth int, consumerJob, edgeKind string, fileInputs map[string]string) error {
+	expanded, unresolved := e.expandPath(ctx, project, ref, inc.Local, fileInputs)
 	var targets []string
 	if strings.ContainsAny(expanded, "*?[") && !containsUnresolved(expanded) {
 		files, err := e.Fetcher.ListGlob(ctx, project, ref, NormalizeRepoPath(expanded))
@@ -332,7 +352,7 @@ func (e *Engine) includeLocal(ctx context.Context, project, curPath, ref, fromKe
 		e.addEdge(snapshot.Edge{
 			FromKey: fromKey, Kind: edgeKind, FromProject: project, FromPath: curPath, FromRef: ref,
 			ToPath: expanded, Unresolved: unresolved, Depth: depth, ConsumerJob: consumerJob,
-			Conditional: inc.Rules,
+			Conditional: inc.Rules, InputKeys: inputKeys(inc),
 		})
 		return nil
 	}
@@ -347,19 +367,20 @@ func (e *Engine) includeLocal(ctx context.Context, project, curPath, ref, fromKe
 			Depth: depth, ConsumerJob: consumerJob, Conditional: inc.Rules,
 			Unresolved: unresolved, InputKeys: inputKeys(inc),
 		})
-		if err := e.resolveFile(ctx, project, t, ref, depth+1, fromKey); err != nil {
+		if err := e.resolveFile(ctx, project, t, ref, depth+1, fromKey, inc.Inputs); err != nil {
 			return err
 		}
+		e.markEdgeBrokenIfNeeded(fromKey, toKey)
 	}
 	return nil
 }
 
-func (e *Engine) includeProject(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob, edgeKind string) error {
-	proj, u1 := ExpandKnown(inc.Project, e.Opts.KnownVars)
+func (e *Engine) includeProject(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob, edgeKind string, fileInputs map[string]string) error {
+	proj, u1 := e.expandPath(ctx, curProject, curRef, inc.Project, fileInputs)
 	ref := inc.Ref
 	var u2 []string
 	if ref != "" {
-		ref, u2 = ExpandKnown(ref, e.Opts.KnownVars)
+		ref, u2 = e.expandPath(ctx, curProject, curRef, ref, fileInputs)
 	}
 	unresolved := append(u1, u2...)
 	files := inc.File
@@ -404,7 +425,7 @@ func (e *Engine) includeProject(ctx context.Context, curProject, curPath, curRef
 	}
 
 	for _, f := range files {
-		fp, uf := ExpandKnown(f, e.Opts.KnownVars)
+		fp, uf := e.expandPath(ctx, curProject, curRef, f, fileInputs)
 		fp = NormalizeRepoPath(fp)
 		unres := append(unresolved, uf...)
 		if containsUnresolved(proj) || containsUnresolved(fp) || containsUnresolved(ref) {
@@ -425,15 +446,16 @@ func (e *Engine) includeProject(ctx context.Context, curProject, curPath, curRef
 			ConsumerJob: consumerJob, Conditional: inc.Rules, InputKeys: inputKeys(inc),
 			Unresolved: unres,
 		})
-		if err := e.resolveFile(ctx, proj, fp, ref, depth+1, fromKey); err != nil {
+		if err := e.resolveFile(ctx, proj, fp, ref, depth+1, fromKey, inc.Inputs); err != nil {
 			return err
 		}
+		e.markEdgeBrokenIfNeeded(fromKey, toKey)
 	}
 	return nil
 }
 
-func (e *Engine) includeTemplate(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob, edgeKind string) error {
-	tmpl, unresolved := ExpandKnown(inc.Template, e.Opts.KnownVars)
+func (e *Engine) includeTemplate(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob, edgeKind string, fileInputs map[string]string) error {
+	tmpl, unresolved := e.expandPath(ctx, curProject, curRef, inc.Template, fileInputs)
 	project := "gitlab-org/gitlab"
 	filePath := NormalizeRepoPath("lib/gitlab/ci/templates/" + strings.TrimPrefix(tmpl, "/"))
 	ref := "master"
@@ -462,7 +484,7 @@ func (e *Engine) includeTemplate(ctx context.Context, curProject, curPath, curRe
 		return nil
 	}
 	e.addEdge(edge)
-	if err := e.resolveFile(ctx, project, filePath, ref, depth+1, fromKey); err != nil {
+	if err := e.resolveFile(ctx, project, filePath, ref, depth+1, fromKey, inc.Inputs); err != nil {
 		return err
 	}
 	// Self-managed instances usually lack gitlab-org/gitlab; built-in templates still
@@ -478,8 +500,8 @@ func (e *Engine) includeTemplate(ctx context.Context, curProject, curPath, curRe
 	return nil
 }
 
-func (e *Engine) recordComponent(fromKey, curProject, curPath, curRef string, inc Include, depth int, consumerJob, edgeKind string) error {
-	comp, unresolved := ExpandKnown(inc.Component, e.Opts.KnownVars)
+func (e *Engine) recordComponent(fromKey, curProject, curPath, curRef string, inc Include, depth int, consumerJob, edgeKind string, fileInputs map[string]string) error {
+	comp, unresolved := e.expandPath(context.Background(), curProject, curRef, inc.Component, fileInputs)
 	e.addEdge(snapshot.Edge{
 		FromKey: fromKey, Kind: edgeKind, FromProject: curProject, FromPath: curPath, FromRef: curRef,
 		Component: comp, Depth: depth, ConsumerJob: consumerJob, Conditional: inc.Rules,
@@ -489,8 +511,8 @@ func (e *Engine) recordComponent(fromKey, curProject, curPath, curRef string, in
 	return nil
 }
 
-func (e *Engine) recordRemote(fromKey, curProject, curPath, curRef string, inc Include, depth int, consumerJob, edgeKind string) error {
-	remote, unresolved := ExpandKnown(inc.Remote, e.Opts.KnownVars)
+func (e *Engine) recordRemote(fromKey, curProject, curPath, curRef string, inc Include, depth int, consumerJob, edgeKind string, fileInputs map[string]string) error {
+	remote, unresolved := e.expandPath(context.Background(), curProject, curRef, inc.Remote, fileInputs)
 	edge := snapshot.Edge{
 		FromKey: fromKey, Kind: edgeKind, FromProject: curProject, FromPath: curPath, FromRef: curRef,
 		RemoteURL: remote, Depth: depth, ConsumerJob: consumerJob, Conditional: inc.Rules,
@@ -517,7 +539,155 @@ func (e *Engine) addEdge(edge snapshot.Edge) {
 	}
 	e.mu.Lock()
 	e.edges = append(e.edges, edge)
+	root := e.currentRoot
+	if root == "" {
+		root = edge.FromProject
+	}
+	if e.includeCounts == nil {
+		e.includeCounts = map[string]int{}
+	}
+	e.includeCounts[root]++
+	if e.includeCounts[root] == MaxNestedIncludes+1 {
+		e.warnings = append(e.warnings, fmt.Sprintf(
+			"%s: exceeded GitLab's limit of %d nested includes (ciroots continues; GitLab lint would reject)",
+			root, MaxNestedIncludes))
+	}
 	e.mu.Unlock()
+}
+
+// markEdgeBrokenIfNeeded attributes a missing/unreadable include to the consumer edge.
+func (e *Engine) markEdgeBrokenIfNeeded(fromKey, toKey string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	f := e.files[toKey]
+	if f == nil || f.NoCI || f.NotScanned || f.External || f.Forbidden {
+		return
+	}
+	if !f.Broken {
+		return
+	}
+	for i := range e.edges {
+		if e.edges[i].FromKey == fromKey && e.edges[i].ToKey == toKey {
+			e.edges[i].Broken = true
+			if e.edges[i].Error == "" {
+				e.edges[i].Error = f.Error
+			}
+		}
+	}
+}
+
+// RegisterOrphanTemplate records a YAML path found by walking a template repo tree
+// that was not reached via includes (so unused-template-file can fire).
+func (e *Engine) RegisterOrphanTemplate(project, filePath, ref string) {
+	filePath = NormalizeRepoPath(filePath)
+	if filePath == "" {
+		return
+	}
+	if ref == "" {
+		ref = "HEAD"
+	}
+	key := snapshot.FileKey(project, ref, filePath)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, ok := e.files[key]; ok {
+		return
+	}
+	e.files[key] = &snapshot.File{
+		Key: key, ProjectPath: project, Path: filePath, Ref: ref,
+	}
+	e.fileCount++
+}
+
+// expandPath expands $[[ inputs.x ]] and predefined/$VAR using KnownVars + project context,
+// optionally resolving referenced project/group CI variables via ResolveVar.
+func (e *Engine) expandPath(ctx context.Context, project, ref, s string, inputs map[string]string) (string, []string) {
+	known := e.projectKnown(project, ref)
+	expanded, unresolved := ExpandPath(s, known, inputs)
+	if e.Opts.ResolveVar == nil || len(unresolved) == 0 {
+		return expanded, unresolved
+	}
+	fetched := false
+	for _, name := range unresolved {
+		if strings.HasPrefix(name, "inputs.") {
+			continue
+		}
+		if _, ok := known[name]; ok {
+			continue
+		}
+		if v, ok := e.Opts.ResolveVar(ctx, project, name); ok {
+			known[name] = v
+			fetched = true
+		}
+	}
+	if !fetched {
+		return expanded, unresolved
+	}
+	return ExpandPath(s, known, inputs)
+}
+
+func (e *Engine) projectKnown(project, ref string) map[string]string {
+	out := map[string]string{}
+	for k, v := range e.Opts.KnownVars {
+		out[k] = v
+	}
+	baseURL := strings.TrimRight(e.Opts.BaseURL, "/")
+	if baseURL != "" {
+		out["CI_SERVER_URL"] = baseURL
+		host := strings.TrimPrefix(baseURL, "https://")
+		host = strings.TrimPrefix(host, "http://")
+		proto := "https"
+		if strings.HasPrefix(baseURL, "http://") {
+			proto = "http"
+		}
+		out["CI_SERVER_HOST"] = host
+		out["CI_SERVER_FQDN"] = host
+		out["CI_SERVER_PROTOCOL"] = proto
+		out["CI_API_V4_URL"] = baseURL + "/api/v4"
+	}
+	if project != "" {
+		out["CI_PROJECT_PATH"] = project
+		parts := strings.Split(project, "/")
+		out["CI_PROJECT_NAME"] = parts[len(parts)-1]
+		if len(parts) > 1 {
+			out["CI_PROJECT_NAMESPACE"] = strings.Join(parts[:len(parts)-1], "/")
+			out["CI_PROJECT_ROOT_NAMESPACE"] = parts[0]
+		} else {
+			out["CI_PROJECT_NAMESPACE"] = project
+			out["CI_PROJECT_ROOT_NAMESPACE"] = project
+		}
+		out["CI_PROJECT_PATH_SLUG"] = slugify(project)
+		if id, ok := e.Opts.ProjectIDs[project]; ok && id != 0 {
+			out["CI_PROJECT_ID"] = fmt.Sprintf("%d", id)
+		}
+	}
+	e.mu.Lock()
+	db := e.Opts.DefaultBranches[project]
+	e.mu.Unlock()
+	if db != "" {
+		out["CI_DEFAULT_BRANCH"] = db
+	}
+	if ref != "" && ref != "HEAD" {
+		out["CI_COMMIT_REF_NAME"] = ref
+		out["CI_COMMIT_BRANCH"] = ref
+	} else if db != "" {
+		out["CI_COMMIT_REF_NAME"] = db
+		out["CI_COMMIT_BRANCH"] = db
+	}
+	return out
+}
+
+func slugify(s string) string {
+	s = strings.ToLower(s)
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	return b.String()
 }
 
 func (e *Engine) warn(msg string) {
@@ -525,6 +695,9 @@ func (e *Engine) warn(msg string) {
 	e.warnings = append(e.warnings, msg)
 	e.mu.Unlock()
 }
+
+// Warn appends a scan warning (exported for template discovery).
+func (e *Engine) Warn(msg string) { e.warn(msg) }
 
 func (e *Engine) Snapshot(projects []snapshot.Project, source, baseURL, group string) *snapshot.Snapshot {
 	e.mu.Lock()

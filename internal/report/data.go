@@ -7,18 +7,21 @@ import (
 	"time"
 
 	"github.com/lvnnew/ciroots/internal/audit"
+	"github.com/lvnnew/ciroots/internal/query"
 	"github.com/lvnnew/ciroots/internal/snapshot"
 )
 
 // ReportData is the JSON payload of the HTML report and of `report --format json`.
 type ReportData struct {
-	ToolVersion   string `json:"tool_version,omitempty"`
-	Source        string `json:"source"`
-	BaseURL       string `json:"base_url,omitempty"`
-	GroupPath     string `json:"group_path,omitempty"`
-	CapturedAt    string `json:"captured_at,omitempty"`
-	Partial       bool   `json:"partial,omitempty"`
-	PartialReason string `json:"partial_reason,omitempty"`
+	ToolVersion        string `json:"tool_version,omitempty"`
+	Source             string `json:"source"`
+	BaseURL            string `json:"base_url,omitempty"`
+	GroupPath          string `json:"group_path,omitempty"`
+	CapturedAt         string `json:"captured_at,omitempty"`
+	Partial            bool   `json:"partial,omitempty"`
+	PartialReason      string `json:"partial_reason,omitempty"`
+	UnresolvedIncludes int    `json:"unresolved_includes,omitempty"`
+	UnresolvedWarning  string `json:"unresolved_warning,omitempty"`
 
 	ProjectCount   int `json:"project_count"`
 	FileCount      int `json:"file_count"`
@@ -83,24 +86,29 @@ func Build(snap *snapshot.Snapshot, rep *audit.Report) *ReportData {
 	}
 
 	d := &ReportData{
-		ToolVersion:    snap.Meta.ToolVersion,
-		Source:         snap.Meta.Source,
-		BaseURL:        snap.Meta.BaseURL,
-		GroupPath:      snap.Meta.GroupPath,
-		Partial:        snap.Meta.Partial,
-		PartialReason:  snap.Meta.PartialReason,
-		ProjectCount:   len(snap.Projects),
-		FileCount:      len(snap.Files),
-		EdgeCount:      len(snap.Edges),
-		FindingCount:   len(rep.Findings),
-		SeverityCounts: map[string]int{},
-		Files:          append([]snapshot.File{}, snap.Files...),
-		Edges:          append([]snapshot.Edge{}, snap.Edges...),
-		Findings:       append([]audit.Finding{}, rep.Findings...),
-		Warnings:       append([]string{}, snap.Warnings...),
+		ToolVersion:        snap.Meta.ToolVersion,
+		Source:             snap.Meta.Source,
+		BaseURL:            snap.Meta.BaseURL,
+		GroupPath:          snap.Meta.GroupPath,
+		Partial:            snap.Meta.Partial,
+		PartialReason:      snap.Meta.PartialReason,
+		UnresolvedIncludes: query.CountUnresolvedIncludes(snap),
+		ProjectCount:       len(snap.Projects),
+		FileCount:          len(snap.Files),
+		EdgeCount:          len(snap.Edges),
+		FindingCount:       len(rep.Findings),
+		SeverityCounts:     map[string]int{},
+		Files:              append([]snapshot.File{}, snap.Files...),
+		Edges:              append([]snapshot.Edge{}, snap.Edges...),
+		Findings:           append([]audit.Finding{}, rep.Findings...),
+		Warnings:           append([]string{}, snap.Warnings...),
 	}
 	if !snap.Meta.CapturedAt.IsZero() {
 		d.CapturedAt = snap.Meta.CapturedAt.UTC().Format(time.RFC3339)
+	}
+	if d.UnresolvedIncludes > 0 {
+		d.UnresolvedWarning = query.UnresolvedWarning(d.UnresolvedIncludes)
+		d.Warnings = append(d.Warnings, d.UnresolvedWarning)
 	}
 	for _, f := range d.Findings {
 		d.SeverityCounts[string(f.Severity)]++

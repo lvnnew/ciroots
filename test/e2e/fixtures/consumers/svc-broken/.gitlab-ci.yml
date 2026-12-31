@@ -1,0 +1,9 @@
+# Missing cross-project include — edge must be broken, finding on this consumer.
+include:
+  - project: acme/platform/ci-templates
+    file: templates/does-not-exist.yml
+    ref: main
+
+job:
+  script:
+    - echo "unreachable if include fails in GitLab"

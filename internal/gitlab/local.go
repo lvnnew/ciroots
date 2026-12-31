@@ -153,6 +153,11 @@ func (s *LocalStore) resolveDir(project string) (string, bool) {
 	return "", false
 }
 
+// ProjectDir returns the local checkout directory for a project path.
+func (s *LocalStore) ProjectDir(project string) (string, bool) {
+	return s.resolveDir(project)
+}
+
 func (s *LocalStore) Fetch(_ context.Context, project, filePath, ref string) ([]byte, string, error) {
 	filePath = resolve.NormalizeRepoPath(filePath)
 	// Offline: never fetch gitlab.com templates

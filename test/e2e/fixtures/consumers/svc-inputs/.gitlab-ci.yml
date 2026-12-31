@@ -1,0 +1,12 @@
+# Exercises $[[ inputs.x ]] expansion in include paths.
+include:
+  - project: acme/ci-templates
+    file: templates/input-wrapper.yml
+    ref: main
+    inputs:
+      leaf: templates/nested-child.yml
+
+job:
+  extends: .child
+  script:
+    - echo inputs-ok
