@@ -10,6 +10,7 @@ builds:
   - id: ciroots
     main: ./cmd/ciroots
     binary: ciroots
+    # .Version is semver without a leading "v" (same as Makefile after stripping).
     ldflags:
       - -s -w
       - -X github.com/lvnnew/ciroots/internal/version.Version={{.Version}}

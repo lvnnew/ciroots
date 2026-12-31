@@ -12,7 +12,8 @@ Bugfix after independent QA of v0.1.0.
 - **include-limit:** warn during scan and audit when a project's expanded include graph exceeds GitLab's **150** nested includes
 - **TLS:** `--ca-cert` / `CIROOTS_CA_CERT` for a custom CA bundle
 - **Release notes:** remove `changelog.disable` from `.goreleaser.yaml` (it blanked GitHub release bodies)
-- **Inputs:** expand `$[[ inputs.x ]]` in include paths using the include's `inputs:` map
+- **Inputs:** expand `$[[ inputs.x ]]` in include paths using the include's `inputs:` map (defaults from `spec:` + caller overrides); parse multi-document `spec:` / `---` CI YAML like GitLab
+- **Example job pin:** strip a leading `v` and git-describe / `-dev` suffixes so download URLs match goreleaser assets (`0.1.0`, not `v0.1.0`); Makefile strips `v` from `git describe`; optional `--pin-version`
 
 ## [0.1.0] — 2026-12-31
 

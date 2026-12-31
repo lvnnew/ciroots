@@ -1,0 +1,12 @@
+# Consumer of multi-document spec include (compared to GitLab lint includes).
+include:
+  - project: acme/platform/ci-templates
+    file: templates/inputs-entry.yml
+    ref: main
+    inputs:
+      which: go-test
+
+job:
+  extends: .go-test
+  script:
+    - echo spec-ok

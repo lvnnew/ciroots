@@ -126,7 +126,7 @@ def main() -> int:
     note("scan skips archived by default", "acme/apps/legacy-svc" not in projects)
     note(
         "scan includes consumers",
-        sum(1 for p in projects if p.startswith("acme/apps/svc-")) >= 12,
+        sum(1 for p in projects if p.startswith("acme/apps/svc-")) >= 13,
         str(sorted(p for p in projects if "svc-" in p)),
     )
 
@@ -150,6 +150,35 @@ def main() -> int:
         and not e.get("unresolved")
     ]
     note("$[[ inputs ]] include path resolved", len(input_edges) >= 1, json.dumps(input_edges[:1])[:180])
+
+    # Multi-doc spec: --- body must expand $[[ inputs.which ]] (GitLab lint form).
+    spec_edges = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/inputs-entry.yml")
+        and e.get("to_path") == "templates/go-test.yml"
+        and not e.get("unresolved")
+        and not e.get("broken")
+    ]
+    note("multi-doc spec $[[ inputs ]] → go-test", len(spec_edges) >= 1, json.dumps(spec_edges[:1])[:180])
+    # Cross-check GitLab lint includes for svc-spec.
+    code, file_body = api(
+        api_token,
+        "GET",
+        f"/projects/{enc('acme/apps/svc-spec')}/repository/files/{enc('.gitlab-ci.yml')}?ref=main",
+    )
+    if code == 200 and isinstance(file_body, dict):
+        content = base64.b64decode(file_body["content"]).decode()
+        valid, merged, errors = lint_merged(api_token, "acme/apps/svc-spec", content, "main")
+        note("lint svc-spec valid", valid, str(errors)[:120])
+        note(
+            "lint merged contains go-test effect",
+            valid and "go test" in merged.lower(),
+            "merged_len=%d" % len(merged),
+        )
+    else:
+        note("lint svc-spec valid", False, f"fetch CI HTTP {code}")
+        note("lint merged contains go-test effect", False, "skipped")
 
     noci_files = [f for f in files if f.get("project") == "acme/apps/no-ci"]
     note(
@@ -245,6 +274,7 @@ def main() -> int:
     )
 
     r = run([bin, "impact", "--example-job"])
+    pin_ok = 'CIROOTS_VERSION: "v' not in r.stdout and 'CIROOTS_VERSION: "' in r.stdout
     note(
         "impact --example-job",
         r.returncode == 0
@@ -254,8 +284,15 @@ def main() -> int:
         and 'grep -E "  ${ARCHIVE}$"' in r.stdout
         and "stage: test" in r.stdout
         and "stage: .pre" not in r.stdout
-        and "stage: .post" not in r.stdout,
-        "arch+exact-checksum+stage test",
+        and "stage: .post" not in r.stdout
+        and pin_ok,
+        "arch+exact-checksum+stage+no-leading-v pin",
+    )
+    r = run([bin, "impact", "--example-job", "--pin-version", "v0.1.0"])
+    note(
+        "impact --example-job --pin-version strips v",
+        r.returncode == 0 and 'CIROOTS_VERSION: "0.1.0"' in r.stdout,
+        r.stdout[r.stdout.find("CIROOTS_VERSION") : r.stdout.find("CIROOTS_VERSION") + 40] if "CIROOTS_VERSION" in r.stdout else r.stderr[:80],
     )
 
     r = run([bin, "audit", "-s", str(snap), "--format", "json"])
