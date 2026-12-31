@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ciroots — Map shared GitLab CI templates</title>
   <meta name="description" content="Map shared CI templates across GitLab projects: who uses what, what breaks if you change it. Offline snapshots, impact analysis, audit rules, and HTML reports.">
-  <meta name="theme-color" content="#070b10">
+  <meta name="theme-color" content="#070b10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)">
   <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://lvnnew.github.io/ciroots/">
 
@@ -22,6 +23,15 @@
   <meta name="twitter:description" content="Who uses which shared CI template — and what breaks if you change it.">
   <meta name="twitter:image" content="https://lvnnew.github.io/ciroots/brand/og.png">
 
+  <script>
+    (() => {
+      const stored = localStorage.getItem("ciroots-theme");
+      const theme = stored === "light" || stored === "dark"
+        ? stored
+        : (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -33,7 +43,7 @@
         <img src="brand/logo.svg" width="32" height="32" alt="">
         <span>ciroots</span>
       </a>
-      <nav aria-label="Primary">
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
         <ul class="nav-links">
           <li><a href="#why">Why</a></li>
           <li><a href="#features">Features</a></li>
@@ -41,11 +51,18 @@
           <li><a href="#report">Report</a></li>
           <li><a href="#docs">Docs</a></li>
           <li><a href="#faq">FAQ</a></li>
+          <li class="nav-github-mobile"><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
         </ul>
       </nav>
       <div class="nav-actions">
-        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
-        <a class="btn btn-ghost" href="https://github.com/lvnnew/ciroots">GitHub</a>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to light theme" aria-pressed="true">
+          <span class="icon-sun" aria-hidden="true">☀</span>
+          <span class="icon-moon" aria-hidden="true">☾</span>
+        </button>
+        <a class="btn btn-ghost nav-github" href="https://github.com/lvnnew/ciroots">GitHub</a>
+        <button type="button" class="icon-btn menu-btn" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+          <span class="menu-icon" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
   </header>
@@ -53,7 +70,7 @@
   <main id="main">
     <section class="hero">
       <div class="wrap hero-grid">
-        <div>
+        <div class="hero-copy">
           <div class="eyebrow">GitLab CI include graph</div>
           <h1><span class="brand-word">ciroots</span><br>Who uses what.</h1>
           <p class="pitch">Map shared CI templates across GitLab projects — see consumers, impact of a change, and audit unpinned or broken includes from an offline snapshot.</p>
@@ -62,17 +79,48 @@
             <a class="btn btn-ghost" href="https://github.com/lvnnew/ciroots/releases">Downloads</a>
           </div>
         </div>
-        <figure class="terminal" aria-label="CLI demo recording">
+        <figure class="terminal hero-media" aria-label="CLI demo recording">
           <div class="terminal-bar" aria-hidden="true">
             <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-            <span class="terminal-title">ciroots · demo</span>
+            <span class="terminal-title">ciroots · who-uses</span>
+            <span class="terminal-hint">Click to enlarge</span>
           </div>
-          <div class="terminal-body">
-            <img src="media/demo.gif" width="1200" height="780" alt="Animated ciroots CLI demo: demo, who-uses, impact, and audit on the northwind dataset">
-          </div>
+          <button type="button" class="terminal-open" id="demo-open" aria-haspopup="dialog" aria-controls="demo-lightbox" aria-label="Enlarge CLI demo">
+            <img
+              src="media/demo.gif"
+              width="1280"
+              height="800"
+              alt="Animated ciroots CLI demo: who-uses consumers, impact moving vs pinned, and audit findings on the northwind dataset"
+              decoding="async"
+              fetchpriority="high"
+            >
+          </button>
+          <noscript>
+            <img
+              src="media/demo.png"
+              width="1280"
+              height="800"
+              alt="ciroots who-uses result table for northwind/ci-templates:templates/go-test.yml"
+            >
+          </noscript>
         </figure>
       </div>
     </section>
+
+  <div class="lightbox" id="demo-lightbox" hidden role="dialog" aria-modal="true" aria-label="Enlarged CLI demo">
+    <div class="lightbox-backdrop" data-lightbox-close></div>
+    <div class="lightbox-panel" tabindex="-1">
+      <button type="button" class="lightbox-close" data-lightbox-close aria-label="Close enlarged demo">Close</button>
+      <img
+        src="media/demo.gif"
+        width="1280"
+        height="800"
+        alt="Enlarged ciroots CLI demo recording"
+        decoding="async"
+        loading="lazy"
+      >
+    </div>
+  </div>
 
     <section id="why">
       <div class="wrap">
@@ -218,9 +266,10 @@ ciroots impact -s snapshot.json --project "$CI_PROJECT_PATH" \
       <div class="wrap">
         <div class="section-head">
           <h2>Docs</h2>
-          <p>Rendered from the repository <code>docs/</code> on each Pages deploy.</p>
+          <p>Rendered from the repository <code>docs/</code> on each Pages deploy. Full index: <a href="docs/">site/docs/</a>.</p>
         </div>
         <div class="doc-links">
+          <a class="doc-link" href="docs/"><strong>All docs</strong><span>Index of guides</span></a>
           <a class="doc-link" href="docs/scan.html"><strong>Scan</strong><span>API / local snapshots, variables, TLS</span></a>
           <a class="doc-link" href="docs/query.html"><strong>Who / what / graph</strong><span>Consumers, Mermaid, DOT</span></a>
           <a class="doc-link" href="docs/impact.html"><strong>Impact</strong><span>Blast radius and MR notes</span></a>

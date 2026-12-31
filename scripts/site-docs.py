@@ -12,6 +12,17 @@ OUT = ROOT / "site" / "docs"
 
 SKIP = {"demo.tape"}
 
+# Title, relative html, short blurb for the docs index.
+DOC_INDEX: list[tuple[str, str, str]] = [
+    ("Scan", "scan.html", "API / local snapshots, variables, TLS"),
+    ("Who / what / graph", "query.html", "Consumers, Mermaid, DOT"),
+    ("Impact", "impact.html", "Blast radius and MR notes"),
+    ("Audit", "audit.html", "Rules and --fail-on"),
+    ("Report", "report.html", "HTML dashboard"),
+    ("FAQ", "faq.html", "Limits and design choices"),
+    ("Roadmap", "roadmap.html", "Near-term direction"),
+]
+
 
 def md_to_html(text: str) -> str:
     # Prefer mistune/markdown if present; else a small subset converter.
@@ -131,16 +142,26 @@ def rewrite_links(body: str) -> str:
     return re.sub(r'href="([^"]+)"', repl, body)
 
 
-TEMPLATE = """<!DOCTYPE html>
-<html lang="en" data-theme="dark">
+CHROME_HEAD = """<!DOCTYPE html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{title} — ciroots</title>
   <meta name="description" content="{desc}">
-  <meta name="theme-color" content="#070b10">
+  <meta name="theme-color" content="#070b10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)">
   <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
-  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/{slug}.html">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/{canonical}">
+  <script>
+    (() => {{
+      const stored = localStorage.getItem("ciroots-theme");
+      const theme = stored === "light" || stored === "dark"
+        ? stored
+        : (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      document.documentElement.setAttribute("data-theme", theme);
+    }})();
+  </script>
   <link rel="stylesheet" href="../styles.css">
 </head>
 <body>
@@ -151,26 +172,29 @@ TEMPLATE = """<!DOCTYPE html>
         <img src="../brand/logo.svg" width="32" height="32" alt="">
         <span>ciroots</span>
       </a>
-      <nav aria-label="Primary">
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
         <ul class="nav-links">
-          <li><a href="../#docs">Docs</a></li>
+          <li><a href="./">Docs</a></li>
           <li><a href="../#install">Install</a></li>
-          <li><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+          <li><a href="../#report">Report</a></li>
+          <li class="nav-github-mobile"><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
         </ul>
       </nav>
       <div class="nav-actions">
-        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to light theme" aria-pressed="true">
+          <span class="icon-sun" aria-hidden="true">☀</span>
+          <span class="icon-moon" aria-hidden="true">☾</span>
+        </button>
+        <a class="btn btn-ghost nav-github" href="https://github.com/lvnnew/ciroots">GitHub</a>
+        <button type="button" class="icon-btn menu-btn" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+          <span class="menu-icon" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
   </header>
-  <main id="main" class="doc-page">
-    <div class="wrap">
-      <p><a href="../">← ciroots</a></p>
-      <article>
-{body}
-      </article>
-    </div>
-  </main>
+"""
+
+CHROME_FOOT = """
   <footer class="footer">
     <div class="wrap footer-inner">
       <div><strong>ciroots</strong> · Apache-2.0</div>
@@ -181,6 +205,48 @@ TEMPLATE = """<!DOCTYPE html>
 </body>
 </html>
 """
+
+
+def page(title: str, desc: str, canonical: str, main_inner: str) -> str:
+    return (
+        CHROME_HEAD.format(
+            title=html.escape(title),
+            desc=html.escape(desc),
+            canonical=html.escape(canonical),
+        )
+        + f'  <main id="main" class="doc-page">\n    <div class="wrap">\n{main_inner}\n    </div>\n  </main>\n'
+        + CHROME_FOOT
+    )
+
+
+def write_index() -> None:
+    stems = {p.stem for p in DOCS.glob("*.md") if p.name not in SKIP}
+    entries = [(t, h, b) for t, h, b in DOC_INDEX if h.removesuffix(".html") in stems]
+    # Include any leftover markdown pages not listed in DOC_INDEX.
+    known = {h.removesuffix(".html") for _, h, _ in entries}
+    for stem in sorted(stems - known):
+        entries.append((stem.replace("-", " ").title(), f"{stem}.html", "Documentation"))
+    links = "\n".join(
+        f'          <a class="doc-link" href="{href}"><strong>{html.escape(title)}</strong>'
+        f"<span>{html.escape(blurb)}</span></a>"
+        for title, href, blurb in entries
+    )
+    inner = f"""      <p><a href="../">← ciroots</a></p>
+      <article>
+        <h1>Documentation</h1>
+        <p>Guides for scanning GitLab CI includes, querying consumers, measuring impact, and auditing templates.</p>
+        <div class="doc-links">
+{links}
+        </div>
+      </article>"""
+    html_out = page(
+        "Docs",
+        "ciroots documentation: scan, who-uses, impact, audit, report, and FAQ.",
+        "",
+        inner,
+    )
+    (OUT / "index.html").write_text(html_out, encoding="utf-8")
+    print("wrote", OUT / "index.html")
 
 
 def main() -> None:
@@ -195,14 +261,14 @@ def main() -> None:
             title = m.group(1).strip()
         body = rewrite_links(md_to_html(raw))
         desc = f"ciroots documentation: {title}"
-        html_out = TEMPLATE.format(
-            title=html.escape(title),
-            desc=html.escape(desc),
-            slug=path.stem,
-            body=body,
-        )
+        inner = f"""      <p><a href="./">← Docs</a> · <a href="../">Home</a></p>
+      <article>
+{body}
+      </article>"""
+        html_out = page(title, desc, f"{path.stem}.html", inner)
         (OUT / f"{path.stem}.html").write_text(html_out, encoding="utf-8")
         print("wrote", OUT / f"{path.stem}.html")
+    write_index()
 
 
 if __name__ == "__main__":

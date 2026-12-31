@@ -1,22 +1,67 @@
 (() => {
   const root = document.documentElement;
-  const stored = localStorage.getItem("ciroots-theme");
-  const initial = stored === "light" || stored === "dark" ? stored : "dark";
-  root.setAttribute("data-theme", initial);
 
   const themeBtn = document.getElementById("theme-toggle");
+  const syncThemeBtn = () => {
+    if (!themeBtn) return;
+    const dark = root.getAttribute("data-theme") !== "light";
+    themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
+    themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  };
+  syncThemeBtn();
   if (themeBtn) {
-    const syncLabel = () => {
-      const dark = root.getAttribute("data-theme") === "dark";
-      themeBtn.textContent = dark ? "Light" : "Dark";
-      themeBtn.setAttribute("aria-pressed", dark ? "true" : "false");
-    };
-    syncLabel();
     themeBtn.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
       root.setAttribute("data-theme", next);
       localStorage.setItem("ciroots-theme", next);
-      syncLabel();
+      syncThemeBtn();
+    });
+  }
+
+  const nav = document.getElementById("site-nav");
+  const navToggle = document.getElementById("nav-toggle");
+  const setNavOpen = (open) => {
+    if (!nav || !navToggle) return;
+    nav.classList.toggle("is-open", open);
+    navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    navToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  };
+  if (navToggle && nav) {
+    navToggle.addEventListener("click", () => {
+      setNavOpen(!nav.classList.contains("is-open"));
+    });
+    nav.querySelectorAll("a").forEach((a) => {
+      a.addEventListener("click", () => setNavOpen(false));
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setNavOpen(false);
+    });
+  }
+
+  const lightbox = document.getElementById("demo-lightbox");
+  const demoOpen = document.getElementById("demo-open");
+  let lastFocus = null;
+  const openLightbox = () => {
+    if (!lightbox) return;
+    lastFocus = document.activeElement;
+    lightbox.hidden = false;
+    document.body.classList.add("lightbox-open");
+    const panel = lightbox.querySelector(".lightbox-panel");
+    if (panel) panel.focus();
+  };
+  const closeLightbox = () => {
+    if (!lightbox || lightbox.hidden) return;
+    lightbox.hidden = true;
+    document.body.classList.remove("lightbox-open");
+    if (lastFocus && typeof lastFocus.focus === "function") lastFocus.focus();
+  };
+  if (demoOpen) demoOpen.addEventListener("click", openLightbox);
+  if (lightbox) {
+    lightbox.querySelectorAll("[data-lightbox-close]").forEach((el) => {
+      el.addEventListener("click", closeLightbox);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeLightbox();
     });
   }
 

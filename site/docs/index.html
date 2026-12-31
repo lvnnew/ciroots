@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docs — ciroots</title>
+  <meta name="description" content="ciroots documentation: scan, who-uses, impact, audit, report, and FAQ.">
+  <meta name="theme-color" content="#070b10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f6fb" media="(prefers-color-scheme: light)">
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/">
+  <script>
+    (() => {
+      const stored = localStorage.getItem("ciroots-theme");
+      const theme = stored === "light" || stored === "dark"
+        ? stored
+        : (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">
+        <img src="../brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav id="site-nav" class="site-nav" aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="./">Docs</a></li>
+          <li><a href="../#install">Install</a></li>
+          <li><a href="../#report">Report</a></li>
+          <li class="nav-github-mobile"><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Switch to light theme" aria-pressed="true">
+          <span class="icon-sun" aria-hidden="true">☀</span>
+          <span class="icon-moon" aria-hidden="true">☾</span>
+        </button>
+        <a class="btn btn-ghost nav-github" href="https://github.com/lvnnew/ciroots">GitHub</a>
+        <button type="button" class="icon-btn menu-btn" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+          <span class="menu-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="doc-page">
+    <div class="wrap">
+      <p><a href="../">← ciroots</a></p>
+      <article>
+        <h1>Documentation</h1>
+        <p>Guides for scanning GitLab CI includes, querying consumers, measuring impact, and auditing templates.</p>
+        <div class="doc-links">
+          <a class="doc-link" href="scan.html"><strong>Scan</strong><span>API / local snapshots, variables, TLS</span></a>
+          <a class="doc-link" href="query.html"><strong>Who / what / graph</strong><span>Consumers, Mermaid, DOT</span></a>
+          <a class="doc-link" href="impact.html"><strong>Impact</strong><span>Blast radius and MR notes</span></a>
+          <a class="doc-link" href="audit.html"><strong>Audit</strong><span>Rules and --fail-on</span></a>
+          <a class="doc-link" href="report.html"><strong>Report</strong><span>HTML dashboard</span></a>
+          <a class="doc-link" href="faq.html"><strong>FAQ</strong><span>Limits and design choices</span></a>
+          <a class="doc-link" href="roadmap.html"><strong>Roadmap</strong><span>Near-term direction</span></a>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>ciroots</strong> · Apache-2.0</div>
+      <p class="disclaimer">Not affiliated with GitLab.</p>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>
