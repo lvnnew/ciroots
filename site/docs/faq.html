@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FAQ — ciroots</title>
+  <meta name="description" content="ciroots documentation: FAQ">
+  <meta name="theme-color" content="#070b10">
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/faq.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">
+        <img src="../brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="../#docs">Docs</a></li>
+          <li><a href="../#install">Install</a></li>
+          <li><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="doc-page">
+    <div class="wrap">
+      <p><a href="../">← ciroots</a></p>
+      <article>
+<h1 id="faq">FAQ</h1>
+<h3 id="is-ciroots-affiliated-with-gitlab">Is ciroots affiliated with GitLab?</h3>
+<p>No. Apache-2.0 community tool. Works with gitlab.com and self-managed via the public REST API.</p>
+<h3 id="do-i-need-a-token">Do I need a token?</h3>
+<p>For <code>scan</code> and <code>impact --base/--head</code>: <code>read_api</code>. For <code>impact --comment-mr</code>: <code>api</code>. For offline commands on a snapshot or <code>demo</code>: none. Anonymous read of public projects may work without a token but is rate-limited.</p>
+<h3 id="are-secrets-stored-in-the-snapshot">Are secrets stored in the snapshot?</h3>
+<p>No. <code>variables:</code> values are ignored during parse. Only structural data (includes, jobs, extends, reference targets, input keys) is kept.</p>
+<h3 id="what-include-types-are-supported">What include types are supported?</h3>
+<p><code>local</code> (incl. globs), <code>project</code>+<code>file</code>+<code>ref</code>, <code>template</code>, <code>component</code> (recorded), <code>remote</code> (recorded, not fetched by default), <code>trigger:include</code>, <code>spec:inputs</code> (keys + defaults; <code>$[[ inputs.x | expand_vars|… ]]</code> in paths), multi-document <code>spec:</code> / <code>---</code> files (max 2 docs like GitLab; 3+ → <code>invalid_config</code>), <code>include:rules</code> marked conditional. Cycles and depth limits are detected. <code>!reference</code> and YAML anchors are tolerated.</p>
+<h3 id="are-components-expanded">Are components expanded?</h3>
+<p>No. A <code>component:</code> include is recorded as an edge with its name, version and pin state (visible in <code>what-uses</code>, <code>graph</code>, <code>audit</code>, HTML), but its content is not fetched. Jobs inside it are unknown, and <code>who-uses</code> / <code>impact</code> on the component's source files do not list these consumers.</p>
+<h3 id="why-is-a-consumer-missing">Why is a consumer missing?</h3>
+<p>Scan only sees projects you can read. Archived projects are skipped unless <code>--archived</code>. Unresolved <code>$variables</code> in include paths are recorded but not guessed — pass <code>--var</code> / <code>--vars-file</code> or <code>--expand-project-vars</code> for project CI variables. YAML <code>variables:</code> in the same file are never expanded (GitLab does not either). Commands warn when unresolved includes may hide consumers.</p>
+<h3 id="what-does-scan-exit-code-3-mean">What does scan exit code 3 mean?</h3>
+<p>A <strong>partial</strong> snapshot was written (<code>timeout</code>, <code>interrupted</code>, or <code>rate_limited</code>). <code>SIGINT</code>/<code>SIGTERM</code> cancel the scan context so a partial JSON is still written when listing already finished. Incomplete files are <code>not_scanned</code>, not HIGH broken includes. Set <code>CIROOTS_TOKEN</code> if anonymous gitlab.com rate-limits you; use <code>--timeout</code> to bound long group scans.</p>
+<h3 id="custom-ca-self-signed-gitlab">Custom CA / self-signed GitLab?</h3>
+<p><code>ciroots scan --ca-cert /path/to/ca.pem</code> or <code>CIROOTS_CA_CERT</code>.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>ciroots</strong> · Apache-2.0</div>
+      <p class="disclaimer">Not affiliated with GitLab.</p>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>

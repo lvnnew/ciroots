@@ -2,40 +2,34 @@
 
 Map shared CI templates across GitLab projects — who uses what, and what breaks if you change it.
 
+**Site:** [lvnnew.github.io/ciroots](https://lvnnew.github.io/ciroots/)
+
 [![CI](https://img.shields.io/github/actions/workflow/status/lvnnew/ciroots/ci.yml?branch=main)](https://github.com/lvnnew/ciroots/actions)
+[![Release](https://img.shields.io/github/v/release/lvnnew/ciroots)](https://github.com/lvnnew/ciroots/releases)
+[![Site](https://img.shields.io/badge/site-lvnnew.github.io-b8f524)](https://lvnnew.github.io/ciroots/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go)](https://go.dev/)
+[![Go Report Card](https://goreportcard.com/badge/github.com/lvnnew/ciroots)](https://goreportcard.com/report/github.com/lvnnew/ciroots)
 
-![Demo](assets/demo.png)
+![Demo](assets/demo.gif)
 
 ## Install
 
-Release binary (also `linux_arm64`, `darwin_amd64`, `darwin_arm64`; Windows `.zip` on the [releases page](https://github.com/lvnnew/ciroots/releases)):
-
 ```bash
-curl -fsSL https://github.com/lvnnew/ciroots/releases/download/v0.1.0/ciroots_0.1.0_linux_amd64.tar.gz | tar xz ciroots
+# Binary (Linux amd64) — VERSION resolves the latest GitHub release
+VERSION=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/lvnnew/ciroots/releases/latest | sed 's#.*/v##')
+curl -fsSL "https://github.com/lvnnew/ciroots/releases/download/v${VERSION}/ciroots_${VERSION}_linux_amd64.tar.gz" | tar xz ciroots
 sudo install ciroots /usr/local/bin/
-```
 
-Docker:
+# Docker
+docker run --rm ghcr.io/lvnnew/ciroots:latest demo
+docker run --rm ghcr.io/lvnnew/ciroots:0.1.1 version
 
-```bash
-docker run --rm ghcr.io/lvnnew/ciroots:0.1.0 demo
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -w /work -e CIROOTS_TOKEN \
-  ghcr.io/lvnnew/ciroots:0.1.0 scan --group mygroup -o snapshot.json
-```
-
-The image contains only the `ciroots` CLI (no shell), so it cannot run GitLab CI `script:` steps. In CI jobs download the binary into a shell image, as `ciroots impact --example-job` does.
-
-Alternatives:
-
-```bash
+# Go
 go install github.com/lvnnew/ciroots/cmd/ciroots@latest
-
-# or build from source
-git clone https://github.com/lvnnew/ciroots.git && cd ciroots
-make build && ./bin/ciroots demo
 ```
+
+Also `linux_arm64`, `darwin_*`, Windows `.zip` on the [releases page](https://github.com/lvnnew/ciroots/releases). The container image is CLI-only (no shell), so GitLab `script:` jobs should download the binary into a shell image — see `ciroots impact --example-job`.
 
 ## Quickstart
 
@@ -69,7 +63,7 @@ Persistent flags: `--snapshot/-s`, `--format auto\|compact\|table\|json\|csv\|ma
 
 ## Docs
 
-- [Scan](docs/scan.md) · [Who / what / graph](docs/query.md) · [Impact](docs/impact.md) · [Audit](docs/audit.md)
+- [Site](https://lvnnew.github.io/ciroots/) · [Scan](docs/scan.md) · [Who / what / graph](docs/query.md) · [Impact](docs/impact.md) · [Audit](docs/audit.md)
 - [Report](docs/report.md) · [Roadmap](docs/roadmap.md) · [FAQ](docs/faq.md) · [Changelog](CHANGELOG.md)
 
 ## License

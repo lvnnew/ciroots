@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>report — ciroots</title>
+  <meta name="description" content="ciroots documentation: report">
+  <meta name="theme-color" content="#070b10">
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/report.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">
+        <img src="../brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="../#docs">Docs</a></li>
+          <li><a href="../#install">Install</a></li>
+          <li><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="doc-page">
+    <div class="wrap">
+      <p><a href="../">← ciroots</a></p>
+      <article>
+<h1 id="report">report</h1>
+<pre><code class="language-bash">ciroots report -s snapshot.json
+ciroots report -s snapshot.json -o report.html
+ciroots demo --report report.html
+</code></pre>
+<p><code>-o report.html</code> writes a <strong>single self-contained</strong> file: overview cards, interactive SVG include graph, searchable template/project tables, audit findings, light/dark theme. No CDN required at view time.</p>
+<p>Search filters the lists and graph edges; lists show at most 500 rows and the graph 160 edges. Focusing a graph node highlights its direct edges and neighbors.</p>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>ciroots</strong> · Apache-2.0</div>
+      <p class="disclaimer">Not affiliated with GitLab.</p>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>

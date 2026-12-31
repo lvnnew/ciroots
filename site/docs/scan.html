@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>scan — ciroots</title>
+  <meta name="description" content="ciroots documentation: scan">
+  <meta name="theme-color" content="#070b10">
+  <link rel="icon" href="../brand/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://lvnnew.github.io/ciroots/docs/scan.html">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="../">
+        <img src="../brand/logo.svg" width="32" height="32" alt="">
+        <span>ciroots</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul class="nav-links">
+          <li><a href="../#docs">Docs</a></li>
+          <li><a href="../#install">Install</a></li>
+          <li><a href="https://github.com/lvnnew/ciroots">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="true" aria-label="Toggle color theme">Light</button>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="doc-page">
+    <div class="wrap">
+      <p><a href="../">← ciroots</a></p>
+      <article>
+<h1 id="scan">scan</h1>
+<p>Fetch CI configs across a group (or project list) and write an offline JSON snapshot. All other commands read the snapshot — no API needed after scan.</p>
+<h2 id="live-example">Live example</h2>
+<pre><code class="language-bash">export CIROOTS_TOKEN=glpat-…   # scope: read_api
+export CIROOTS_URL=https://gitlab.com
+
+ciroots scan --group northwind -o snapshot.json -v
+# wrote snapshot.json  projects=41 files=68 edges=97 …
+
+ciroots scan --project northwind/ci-templates --project northwind/payments/payments-api -o snap.json
+ciroots scan --local ./checkouts -o snap.json
+</code></pre>
+<h2 id="flags">Flags</h2>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--group</code></td>
+<td>Group path; includes subgroups; paginated</td>
+</tr>
+<tr>
+<td><code>--project</code></td>
+<td>Repeatable <code>path_with_namespace</code></td>
+</tr>
+<tr>
+<td><code>--local</code></td>
+<td>Directory of git checkouts (offline)</td>
+</tr>
+<tr>
+<td><code>--url</code> / <code>CIROOTS_URL</code></td>
+<td>GitLab base URL (self-managed or gitlab.com)</td>
+</tr>
+<tr>
+<td><code>--token</code> / <code>CIROOTS_TOKEN</code></td>
+<td>Personal/project/group access token</td>
+</tr>
+<tr>
+<td><code>--archived</code></td>
+<td>Include archived projects</td>
+</tr>
+<tr>
+<td><code>--concurrency</code></td>
+<td>Bounded parallel fetches (default 8)</td>
+</tr>
+<tr>
+<td><code>--fetch-remote</code></td>
+<td>Also download <code>remote:</code> includes (off by default)</td>
+</tr>
+<tr>
+<td><code>--timeout</code></td>
+<td>Overall deadline (e.g. <code>10m</code>); see <a href="#timeout">Timeout</a></td>
+</tr>
+<tr>
+<td><code>--var KEY=VALUE</code></td>
+<td>Known CI variable for include-path expansion (repeatable; values are never stored in the snapshot)</td>
+</tr>
+<tr>
+<td><code>--vars-file</code></td>
+<td>File of <code>KEY=VALUE</code> lines for the same purpose</td>
+</tr>
+<tr>
+<td><code>--expand-project-vars</code></td>
+<td>Opt-in: fetch <strong>only</strong> referenced project/group CI variables (never lists or stores others)</td>
+</tr>
+<tr>
+<td><code>--discover-templates</code></td>
+<td>Walk template repos for unreferenced YAML (default on; <code>--discover-templates=false</code> to disable)</td>
+</tr>
+<tr>
+<td><code>--template-project</code></td>
+<td>Explicit template project path to walk (repeatable)</td>
+</tr>
+<tr>
+<td><code>--ca-cert</code> / <code>CIROOTS_CA_CERT</code></td>
+<td>PEM CA bundle for TLS to self-signed GitLab</td>
+</tr>
+<tr>
+<td><code>-o</code></td>
+<td>Output path (default <code>snapshot.json</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Respects custom <code>ci_config_path</code> and rate-limit headers.</p>
+<p><strong>Include path expansion:</strong> predefined GitLab CI variables (<code>CI_SERVER_*</code>, <code>CI_PROJECT_*</code>, <code>CI_DEFAULT_BRANCH</code>, …), <code>$[[ inputs.x ]]</code> with GitLab input functions (<code>expand_vars</code>, <code>truncate</code>, <code>posix_escape</code>/<code>posix_quote</code>, <code>slugify</code>; unknown functions warn), optional <code>--var</code>/<code>--vars-file</code>, and opt-in <code>--expand-project-vars</code>. <code>expand_vars</code> resolves variables from the <strong>including (consumer) project</strong>, not the template project. Same file included with different effective inputs (or from different consumers) is expanded separately. Same-file YAML <code>variables:</code> are <strong>not</strong> expanded — GitLab does not use them for include paths either. Unresolved <code>$vars</code> leave an edge with <code>unresolved</code> names; <code>who-uses</code> / <code>impact</code> / the HTML report warn that they may hide consumers.</p>
+<h3 id="rate-limits-http-429">Rate limits (HTTP 429)</h3>
+<p>Progress prints a single notice with the <code>Retry-After</code> wait. If that wait exceeds ~1 minute (or the remaining <code>--timeout</code>), scan stops instead of hanging:</p>
+<ul>
+<li><strong>While listing projects</strong> — fails with a message to set <code>CIROOTS_TOKEN</code> for a higher quota</li>
+<li><strong>While fetching files</strong> — writes a <strong>partial</strong> snapshot (<code>meta.partial_reason: rate_limited</code>)</li>
+</ul>
+<h3 id="timeout">Timeout</h3>
+<p>A partial snapshot is written only after project listing succeeds:</p>
+<ul>
+<li><strong>While listing projects</strong> — exit <code>1</code>, no snapshot: <code>scan timed out while listing projects (increase --timeout or narrow --group/--project)</code></li>
+<li><strong>While fetching files</strong> — writes a <strong>partial</strong> snapshot (<code>meta.partial_reason: timeout</code>), exit <code>3</code></li>
+</ul>
+<h3 id="partial-snapshots-exit-codes">Partial snapshots &amp; exit codes</h3>
+<table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Complete snapshot written</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>Hard failure: no snapshot written (includes rate limit or timeout while listing)</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td><code>--fail-on</code> threshold hit (audit)</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Partial snapshot written (<code>timeout</code> / <code>interrupted</code> / <code>rate_limited</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Files cut off by timeout/interrupt/rate limit are marked <code>not_scanned</code> (not <code>broken</code>) and are excluded from HIGH broken-include findings. Audit / who-uses / impact / HTML show a partial banner.</p>
+<p><strong>Privacy:</strong> variable <em>values</em> and secrets from CI YAML are never stored — only structure (jobs, includes, extends, <code>!reference</code> targets, input <em>keys</em>).</p>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div><strong>ciroots</strong> · Apache-2.0</div>
+      <p class="disclaimer">Not affiliated with GitLab.</p>
+    </div>
+  </footer>
+  <script src="../app.js" defer></script>
+</body>
+</html>
