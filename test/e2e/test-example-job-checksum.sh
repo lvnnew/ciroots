@@ -7,7 +7,9 @@ WORKDIR="$(mktemp -d)"
 cleanup() { rm -rf "$WORKDIR"; kill "${SRV_PID:-0}" 2>/dev/null || true; }
 trap cleanup EXIT
 
-VER="$("$BIN" impact --example-job | sed -n 's/.*CIROOTS_VERSION: "\([^"]*\)".*/\1/p' | head -1)"
+# Pin explicitly: non-release binaries resolve releases/latest and omit CIROOTS_VERSION.
+VER="$("$BIN" impact --example-job --pin-version 0.1.0 | sed -n 's/.*CIROOTS_VERSION: "\([^"]*\)".*/\1/p' | head -1)"
+test -n "$VER"
 ARCH=amd64
 ARCHIVE="ciroots_${VER}_linux_${ARCH}.tar.gz"
 SUMS="ciroots_${VER}_checksums.txt"

@@ -161,6 +161,53 @@ def main() -> int:
         and not e.get("broken")
     ]
     note("multi-doc spec $[[ inputs ]] → go-test", len(spec_edges) >= 1, json.dumps(spec_edges[:1])[:180])
+
+    dual_other = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/param-include.yml")
+        and e.get("to_path") == "templates/other.yml"
+        and not e.get("broken")
+    ]
+    dual_go = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/param-include.yml")
+        and e.get("to_path") == "templates/go-test.yml"
+        and not e.get("broken")
+    ]
+    note(
+        "inputs cache: defaults + override both resolve",
+        len(dual_other) >= 1 and len(dual_go) >= 1,
+        f"other={len(dual_other)} go={len(dual_go)}",
+    )
+
+    expand_edges = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/expand-entry.yml")
+        and e.get("to_path") == "templates/nested-child.yml"
+        and not e.get("unresolved")
+        and not e.get("broken")
+    ]
+    note("expand_vars include path resolved", len(expand_edges) >= 1, json.dumps(expand_edges[:1])[:180])
+
+    invalid_files = [
+        f
+        for f in files
+        if f.get("path") == "templates/too-many-docs.yml" and f.get("invalid_config")
+    ]
+    invalid_outbound = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/too-many-docs.yml")
+    ]
+    note(
+        "3+ YAML docs → invalid_config, no outbound edges",
+        len(invalid_files) >= 1 and len(invalid_outbound) == 0,
+        f"files={len(invalid_files)} outbound={len(invalid_outbound)}",
+    )
+
     # Cross-check GitLab lint includes for svc-spec.
     code, file_body = api(
         api_token,
@@ -274,7 +321,9 @@ def main() -> int:
     )
 
     r = run([bin, "impact", "--example-job"])
-    pin_ok = 'CIROOTS_VERSION: "v' not in r.stdout and 'CIROOTS_VERSION: "' in r.stdout
+    # Non-release builds (make/go/snapshot) resolve releases/latest; never pin SNAPSHOT/git-describe.
+    latest_ok = "releases/latest" in r.stdout and "SNAPSHOT" not in r.stdout
+    pinned_hard = 'CIROOTS_VERSION: "' in r.stdout and "releases/latest" not in r.stdout
     note(
         "impact --example-job",
         r.returncode == 0
@@ -285,13 +334,16 @@ def main() -> int:
         and "stage: test" in r.stdout
         and "stage: .pre" not in r.stdout
         and "stage: .post" not in r.stdout
-        and pin_ok,
-        "arch+exact-checksum+stage+no-leading-v pin",
+        and 'CIROOTS_VERSION: "v' not in r.stdout
+        and (latest_ok or pinned_hard),
+        "latest-or-release-pin+exact-checksum",
     )
     r = run([bin, "impact", "--example-job", "--pin-version", "v0.1.0"])
     note(
         "impact --example-job --pin-version strips v",
-        r.returncode == 0 and 'CIROOTS_VERSION: "0.1.0"' in r.stdout,
+        r.returncode == 0
+        and 'CIROOTS_VERSION: "0.1.0"' in r.stdout
+        and "releases/latest" not in r.stdout,
         r.stdout[r.stdout.find("CIROOTS_VERSION") : r.stdout.find("CIROOTS_VERSION") + 40] if "CIROOTS_VERSION" in r.stdout else r.stderr[:80],
     )
 
@@ -313,6 +365,12 @@ def main() -> int:
         note("component findings no version dup", not dup)
         unused = [f for f in findings if f.get("rule") == "unused-template-file"]
         note("unused-template-file fires", len(unused) >= 1, json.dumps(unused[:1])[:160])
+        invalid_findings = [f for f in findings if f.get("rule") == "invalid-config"]
+        note(
+            "invalid-config audit finding",
+            any(str(f.get("file") or "").endswith("too-many-docs.yml") for f in invalid_findings),
+            json.dumps(invalid_findings[:1])[:160],
+        )
         broken_consumer = [
             f
             for f in findings

@@ -1,0 +1,8 @@
+# $[[ inputs.x | expand_vars ]] (and truncate) in include paths.
+spec:
+  inputs:
+    leaf:
+      default: nested-child
+---
+include:
+  - local: templates/$[[ inputs.leaf | expand_vars ]].yml

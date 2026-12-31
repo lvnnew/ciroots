@@ -119,6 +119,33 @@ func TestAuditIgnoresGitLabTemplatesAsUnpinned(t *testing.T) {
 	}
 }
 
+func TestAuditInvalidConfig(t *testing.T) {
+	snap := &snapshot.Snapshot{
+		Version: snapshot.SchemaVersion,
+		Files: []snapshot.File{
+			{
+				Key:         snapshot.FileKey("acme/tpl", "main", "templates/bad.yml"),
+				ProjectPath: "acme/tpl", Path: "templates/bad.yml", Ref: "main",
+				InvalidConfig: true, Broken: true,
+				Error: "CI YAML has 3 documents (GitLab allows at most 2: spec header + body)",
+			},
+		},
+	}
+	rep := Run(snap)
+	var found bool
+	for _, f := range rep.Findings {
+		if f.Rule == "broken-include" && f.File == "templates/bad.yml" {
+			t.Fatal("invalid_config must not also emit broken-include on the file")
+		}
+		if f.Rule == "invalid-config" && f.File == "templates/bad.yml" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected invalid-config finding; got %+v", rep.Findings)
+	}
+}
+
 func TestAuditUnpinnedComponentVersionNotDuplicated(t *testing.T) {
 	const name = "gitlab.example.com/acme/comp/sast"
 	edge := func(id, from, version string) snapshot.Edge {

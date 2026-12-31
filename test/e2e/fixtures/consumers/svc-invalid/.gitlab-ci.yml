@@ -1,0 +1,9 @@
+# Includes a 3-document CI YAML that GitLab rejects.
+include:
+  - project: acme/platform/ci-templates
+    file: templates/too-many-docs.yml
+    ref: main
+
+job:
+  script:
+    - echo should-not-pull-nested-via-invalid

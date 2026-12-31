@@ -1,0 +1,12 @@
+# Exercises input interpolation functions (expand_vars).
+include:
+  - project: acme/platform/ci-templates
+    file: templates/expand-entry.yml
+    ref: main
+    inputs:
+      leaf: nested-child
+
+job:
+  extends: .child
+  script:
+    - echo expand-ok

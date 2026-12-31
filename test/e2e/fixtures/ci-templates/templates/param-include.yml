@@ -1,0 +1,8 @@
+# Same file included with defaults and with overrides; cache must key by inputs.
+spec:
+  inputs:
+    which:
+      default: other
+---
+include:
+  - local: templates/$[[ inputs.which ]].yml

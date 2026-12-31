@@ -53,10 +53,12 @@ type Engine struct {
 
 	mu            sync.Mutex
 	files         map[string]*snapshot.File
+	parseByKey    map[string]*ParsedCI
 	edges         []snapshot.Edge
 	warnings      []string
 	edgeSeq       int64
-	visiting      map[string]int
+	visiting      map[string]int // resolve identity → depth (file + effective inputs)
+	resolved      map[string]struct{}
 	fileCount     int
 	includeCounts map[string]int // root project path → nested include count
 	currentRoot   string
@@ -77,6 +79,7 @@ func NewEngine(f FileFetcher, opts Options) *Engine {
 		Opts:     opts,
 		files:    map[string]*snapshot.File{},
 		visiting: map[string]int{},
+		resolved: map[string]struct{}{},
 	}
 }
 
@@ -173,116 +176,56 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 	}
 	key := snapshot.FileKey(project, ref, filePath)
 
-	e.mu.Lock()
-	if e.fileCount >= MaxFilesPerScan {
-		e.mu.Unlock()
-		e.warn("file limit reached; stopping further include resolution")
-		return nil
-	}
-	if d, loop := e.visiting[key]; loop {
-		e.mu.Unlock()
-		e.warn(fmt.Sprintf("include cycle detected at %s (entered depth %d)", key, d))
-		return nil
-	}
-	if _, exists := e.files[key]; exists {
-		e.mu.Unlock()
-		return nil
-	}
-	e.visiting[key] = depth
-	e.fileCount++
-	e.mu.Unlock()
-
-	defer func() {
-		e.mu.Lock()
-		delete(e.visiting, key)
-		e.mu.Unlock()
-	}()
-
-	if e.Opts.OnProgress != nil {
-		e.Opts.OnProgress(fmt.Sprintf("resolve %s", key))
-	}
-
-	content, sha, err := e.Fetcher.Fetch(ctx, project, filePath, ref)
-	sf := &snapshot.File{
-		Key:         key,
-		ProjectPath: project,
-		Path:        filePath,
-		Ref:         ref,
-		SHA:         sha,
-	}
+	// Fetch/parse once; expand includes once per (file, effective inputs).
+	sf, parsed, err := e.loadFile(ctx, project, filePath, ref, key, depth, fromKey)
 	if err != nil {
-		switch {
-		case IsExternal(err):
-			sf.External = true
-			sf.Error = err.Error()
-		case IsForbidden(err):
-			sf.Forbidden = true
-			sf.Error = err.Error()
-		case IsAbort(err) || IsNotScanned(err):
-			sf.NotScanned = true
-			sf.Error = "not scanned: " + err.Error()
-			e.mu.Lock()
-			e.files[key] = sf
-			e.mu.Unlock()
-			return err
-		case IsNotFound(err) && depth == 0 && (filePath == DefaultCIPath || fromKey == ""):
-			sf.NoCI = true
-			sf.Error = "no CI config"
-		case IsNotFound(err):
-			sf.Broken = true
-			sf.Error = err.Error()
-		default:
-			// Rate-limit and other hard stops: mark not scanned and propagate.
-			if isRateLimitErr(err) {
-				sf.NotScanned = true
-				sf.Error = "not scanned: " + err.Error()
-				e.mu.Lock()
-				e.files[key] = sf
-				e.mu.Unlock()
-				return err
-			}
-			sf.Broken = true
-			sf.Error = err.Error()
-		}
-		e.mu.Lock()
-		e.files[key] = sf
-		e.mu.Unlock()
+		return err
+	}
+	if sf == nil {
 		return nil
 	}
-
-	kind, _, _ := e.Fetcher.RefKind(ctx, project, ref)
-	sf.RefKind = kind
-
-	parsed, err := ParseCIYAML(content)
-	if err != nil {
-		sf.Broken = true
-		sf.Error = err.Error()
-		e.mu.Lock()
-		e.files[key] = sf
-		e.mu.Unlock()
+	if parsed == nil {
 		return nil
 	}
-
-	sf.Stages = parsed.Stages
-	sf.HasSpec = parsed.HasSpec
-	sf.InputKeys = parsed.InputKeys
-	for _, j := range parsed.Jobs {
-		sf.Jobs = append(sf.Jobs, snapshot.Job{
-			Name: j.Name, Hidden: j.Hidden, Stage: j.Stage,
-			Extends: j.Extends, References: j.References, Trigger: j.Trigger != nil,
-		})
+	if parsed.InvalidConfig {
+		return nil // file recorded; no edges
 	}
 
-	e.mu.Lock()
-	e.files[key] = sf
-	e.mu.Unlock()
-
-	// GitLab: spec defaults, then caller include `inputs:` (caller wins). Never YAML variables:.
 	fileInputs := mergeInputMaps(parsed.InputDefaults, inputs)
 	known := e.projectKnown(project, ref)
 	for k, v := range fileInputs {
 		expanded, _ := ExpandKnown(v, known)
 		fileInputs[k] = expanded
+	}
+	rid := resolveIdentity(key, fileInputs)
+
+	e.mu.Lock()
+	if e.fileCount >= MaxFilesPerScan && e.files[key] == nil {
+		e.mu.Unlock()
+		e.warn("file limit reached; stopping further include resolution")
+		return nil
+	}
+	if d, loop := e.visiting[rid]; loop {
+		e.mu.Unlock()
+		e.warn(fmt.Sprintf("include cycle detected at %s (entered depth %d)", rid, d))
+		return nil
+	}
+	if _, done := e.resolved[rid]; done {
+		e.mu.Unlock()
+		return nil
+	}
+	e.visiting[rid] = depth
+	e.resolved[rid] = struct{}{}
+	e.mu.Unlock()
+
+	defer func() {
+		e.mu.Lock()
+		delete(e.visiting, rid)
+		e.mu.Unlock()
+	}()
+
+	if e.Opts.OnProgress != nil {
+		e.Opts.OnProgress(fmt.Sprintf("resolve %s", key))
 	}
 
 	for _, inc := range parsed.Includes {
@@ -301,7 +244,112 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 		}
 	}
 	_ = fromKey
+	_ = sf
 	return nil
+}
+
+// loadFile fetches and parses once per file key. Re-includes with new inputs reuse the parse.
+func (e *Engine) loadFile(ctx context.Context, project, filePath, ref, key string, depth int, fromKey string) (*snapshot.File, *ParsedCI, error) {
+	e.mu.Lock()
+	if sf, ok := e.files[key]; ok {
+		parsed := e.parsedCache(key)
+		e.mu.Unlock()
+		return sf, parsed, nil
+	}
+	if e.fileCount >= MaxFilesPerScan {
+		e.mu.Unlock()
+		e.warn("file limit reached; stopping further include resolution")
+		return nil, nil, nil
+	}
+	e.fileCount++
+	e.mu.Unlock()
+
+	content, sha, err := e.Fetcher.Fetch(ctx, project, filePath, ref)
+	sf := &snapshot.File{
+		Key: key, ProjectPath: project, Path: filePath, Ref: ref, SHA: sha,
+	}
+	if err != nil {
+		switch {
+		case IsExternal(err):
+			sf.External = true
+			sf.Error = err.Error()
+		case IsForbidden(err):
+			sf.Forbidden = true
+			sf.Error = err.Error()
+		case IsAbort(err) || IsNotScanned(err):
+			sf.NotScanned = true
+			sf.Error = "not scanned: " + err.Error()
+			e.storeFile(key, sf, nil)
+			return sf, nil, err
+		case IsNotFound(err) && depth == 0 && (filePath == DefaultCIPath || fromKey == ""):
+			sf.NoCI = true
+			sf.Error = "no CI config"
+		case IsNotFound(err):
+			sf.Broken = true
+			sf.Error = err.Error()
+		default:
+			if isRateLimitErr(err) {
+				sf.NotScanned = true
+				sf.Error = "not scanned: " + err.Error()
+				e.storeFile(key, sf, nil)
+				return sf, nil, err
+			}
+			sf.Broken = true
+			sf.Error = err.Error()
+		}
+		e.storeFile(key, sf, nil)
+		return sf, nil, nil
+	}
+
+	kind, _, _ := e.Fetcher.RefKind(ctx, project, ref)
+	sf.RefKind = kind
+
+	parsed, err := ParseCIYAML(content)
+	if err != nil {
+		sf.Broken = true
+		sf.Error = err.Error()
+		e.storeFile(key, sf, nil)
+		return sf, nil, nil
+	}
+	if parsed.InvalidConfig {
+		sf.InvalidConfig = true
+		sf.Broken = true
+		sf.Error = parsed.InvalidReason
+		e.storeFile(key, sf, parsed)
+		e.warn(fmt.Sprintf("%s: %s", key, parsed.InvalidReason))
+		return sf, parsed, nil
+	}
+
+	sf.Stages = parsed.Stages
+	sf.HasSpec = parsed.HasSpec
+	sf.InputKeys = parsed.InputKeys
+	for _, j := range parsed.Jobs {
+		sf.Jobs = append(sf.Jobs, snapshot.Job{
+			Name: j.Name, Hidden: j.Hidden, Stage: j.Stage,
+			Extends: j.Extends, References: j.References, Trigger: j.Trigger != nil,
+		})
+	}
+	e.storeFile(key, sf, parsed)
+	return sf, parsed, nil
+}
+
+func (e *Engine) storeFile(key string, sf *snapshot.File, parsed *ParsedCI) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.files[key] = sf
+	if e.parseByKey == nil {
+		e.parseByKey = map[string]*ParsedCI{}
+	}
+	if parsed != nil {
+		e.parseByKey[key] = parsed
+	}
+}
+
+func (e *Engine) parsedCache(key string) *ParsedCI {
+	if e.parseByKey == nil {
+		return nil
+	}
+	return e.parseByKey[key]
 }
 
 func mergeInputMaps(defaults, override map[string]string) map[string]string {
@@ -313,6 +361,26 @@ func mergeInputMaps(defaults, override map[string]string) map[string]string {
 		out[k] = v
 	}
 	return out
+}
+
+func resolveIdentity(fileKey string, inputs map[string]string) string {
+	if len(inputs) == 0 {
+		return fileKey
+	}
+	keys := make([]string, 0, len(inputs))
+	for k := range inputs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	b.WriteString(fileKey)
+	for _, k := range keys {
+		b.WriteByte(0)
+		b.WriteString(k)
+		b.WriteByte('=')
+		b.WriteString(inputs[k])
+	}
+	return b.String()
 }
 
 func (e *Engine) handleInclude(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob string, fileInputs map[string]string) error {
@@ -617,11 +685,14 @@ func (e *Engine) RegisterOrphanTemplate(project, filePath, ref string) {
 	e.fileCount++
 }
 
-// expandPath expands $[[ inputs.x ]] and predefined/$VAR using KnownVars + project context,
+// expandPath expands $[[ inputs.x | fn… ]] and predefined/$VAR using KnownVars + project context,
 // optionally resolving referenced project/group CI variables via ResolveVar.
 func (e *Engine) expandPath(ctx context.Context, project, ref, s string, inputs map[string]string) (string, []string) {
 	known := e.projectKnown(project, ref)
-	expanded, unresolved := ExpandPath(s, known, inputs)
+	expanded, unresolved, unknown := ExpandPathFull(s, known, inputs)
+	for _, fn := range unknown {
+		e.warn(fmt.Sprintf("unknown input interpolation function %q in %s", fn, s))
+	}
 	if e.Opts.ResolveVar == nil || len(unresolved) == 0 {
 		return expanded, unresolved
 	}
@@ -641,7 +712,11 @@ func (e *Engine) expandPath(ctx context.Context, project, ref, s string, inputs 
 	if !fetched {
 		return expanded, unresolved
 	}
-	return ExpandPath(s, known, inputs)
+	expanded, unresolved, unknown = ExpandPathFull(s, known, inputs)
+	for _, fn := range unknown {
+		e.warn(fmt.Sprintf("unknown input interpolation function %q in %s", fn, s))
+	}
+	return expanded, unresolved
 }
 
 func (e *Engine) projectKnown(project, ref string) map[string]string {

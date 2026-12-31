@@ -13,7 +13,10 @@ Bugfix after independent QA of v0.1.0.
 - **TLS:** `--ca-cert` / `CIROOTS_CA_CERT` for a custom CA bundle
 - **Release notes:** remove `changelog.disable` from `.goreleaser.yaml` (it blanked GitHub release bodies)
 - **Inputs:** expand `$[[ inputs.x ]]` in include paths using the include's `inputs:` map (defaults from `spec:` + caller overrides); parse multi-document `spec:` / `---` CI YAML like GitLab
-- **Example job pin:** strip a leading `v` and git-describe / `-dev` suffixes so download URLs match goreleaser assets (`0.1.0`, not `v0.1.0`); Makefile strips `v` from `git describe`; optional `--pin-version`
+- **Example job pin:** release builds (goreleaser ldflags) pin their own version; snapshots / git-describe / `-dev` resolve GitHub `releases/latest` at job runtime (checksum verified). No hardcoded fallback release. Override with `--pin-version`; Makefile strips `v` from `git describe`
+- **Inputs cache:** re-expand includes per file + effective inputs (defaults + overrides) so the same file included twice with different inputs keeps both results
+- **Input functions:** `$[[ inputs.x | expand_vars|truncate|posix_escape|slugify ]]` (and `posix_quote` alias); warn on unknown functions
+- **Multi-doc limit:** CI YAML with 3+ documents is `invalid_config` (GitLab CE rejects them); no outbound include edges; audit rule `invalid-config`
 
 ## [0.1.0] — 2026-12-31
 

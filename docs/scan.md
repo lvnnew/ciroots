@@ -38,7 +38,7 @@ ciroots scan --local ./checkouts -o snap.json
 
 Respects custom `ci_config_path` and rate-limit headers.
 
-**Include path expansion:** predefined GitLab CI variables (`CI_SERVER_*`, `CI_PROJECT_*`, `CI_DEFAULT_BRANCH`, …), `$[[ inputs.x ]]`, optional `--var`/`--vars-file`, and opt-in `--expand-project-vars`. Same-file YAML `variables:` are **not** expanded — GitLab does not use them for include paths either. Unresolved `$vars` leave an edge with `unresolved` names; `who-uses` / `impact` / the HTML report warn that they may hide consumers.
+**Include path expansion:** predefined GitLab CI variables (`CI_SERVER_*`, `CI_PROJECT_*`, `CI_DEFAULT_BRANCH`, …), `$[[ inputs.x ]]` with GitLab input functions (`expand_vars`, `truncate`, `posix_escape`/`posix_quote`, `slugify`; unknown functions warn), optional `--var`/`--vars-file`, and opt-in `--expand-project-vars`. Same file included with different effective inputs is expanded separately. Same-file YAML `variables:` are **not** expanded — GitLab does not use them for include paths either. Unresolved `$vars` leave an edge with `unresolved` names; `who-uses` / `impact` / the HTML report warn that they may hide consumers.
 
 ### Rate limits (HTTP 429)
 
