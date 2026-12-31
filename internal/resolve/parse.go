@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 
@@ -15,14 +16,15 @@ var reservedTop = map[string]struct{}{
 	"workflow": {}, "default": {}, "spec": {},
 }
 
-// ParsedCI is a sanitized view of a CI YAML document.
+// ParsedCI is a sanitized view of a CI YAML document (all YAML documents in the file).
 type ParsedCI struct {
-	Stages    []string
-	Jobs      []ParsedJob
-	Includes  []Include
-	InputKeys []string
-	HasSpec   bool
-	RawHints  []string // unresolved variable names seen
+	Stages        []string
+	Jobs          []ParsedJob
+	Includes      []Include
+	InputKeys     []string
+	InputDefaults map[string]string // spec.inputs.*.default (stringified); never secrets from variables:
+	HasSpec       bool
+	RawHints      []string // unresolved variable names seen
 }
 
 type ParsedJob struct {
@@ -60,37 +62,64 @@ var (
 	referenceTag = regexp.MustCompile(`!reference\s*\[([^\]]+)\]`)
 )
 
-// ParseCIYAML parses CI YAML, tolerating !reference and anchors.
+// ParseCIYAML parses CI YAML (all documents), tolerating !reference and anchors.
+// GitLab component / spec files use `spec:` then `---` then the body; both are read.
 func ParseCIYAML(data []byte) (*ParsedCI, error) {
 	text := sanitizeForParse(string(data))
-	var root yaml.Node
-	if err := yaml.Unmarshal([]byte(text), &root); err != nil {
-		// Best-effort: strip remaining tags
+	out, err := parseCIYAMLDocs(text)
+	if err != nil {
 		text2 := stripYAMLTags(text)
-		if err2 := yaml.Unmarshal([]byte(text2), &root); err2 != nil {
+		out, err = parseCIYAMLDocs(text2)
+		if err != nil {
 			return nil, fmt.Errorf("parse CI YAML: %w", err)
 		}
 	}
-	doc := &root
-	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
-		doc = root.Content[0]
-	}
-	if doc.Kind != yaml.MappingNode {
-		return &ParsedCI{}, nil
-	}
+	out.RawHints = collectVars(text)
+	return out, nil
+}
 
-	out := &ParsedCI{}
+func parseCIYAMLDocs(text string) (*ParsedCI, error) {
+	out := &ParsedCI{InputDefaults: map[string]string{}}
+	dec := yaml.NewDecoder(strings.NewReader(text))
+	for {
+		var root yaml.Node
+		err := dec.Decode(&root)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		doc := &root
+		if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
+			doc = root.Content[0]
+		}
+		if doc.Kind != yaml.MappingNode {
+			continue
+		}
+		mergeCIDoc(out, doc)
+	}
+	return out, nil
+}
+
+func mergeCIDoc(out *ParsedCI, doc *yaml.Node) {
 	for i := 0; i+1 < len(doc.Content); i += 2 {
 		k := doc.Content[i].Value
 		v := doc.Content[i+1]
 		switch k {
 		case "stages", "types":
-			out.Stages = stringSeq(v)
+			out.Stages = append(out.Stages, stringSeq(v)...)
 		case "include":
 			out.Includes = append(out.Includes, parseIncludes(v)...)
 		case "spec":
 			out.HasSpec = true
-			out.InputKeys = append(out.InputKeys, parseSpecInputs(v)...)
+			keys, defaults := parseSpecInputs(v)
+			out.InputKeys = append(out.InputKeys, keys...)
+			for dk, dv := range defaults {
+				if _, exists := out.InputDefaults[dk]; !exists {
+					out.InputDefaults[dk] = dv
+				}
+			}
 		case "variables":
 			// Intentionally ignore values — never store secrets.
 			continue
@@ -101,12 +130,9 @@ func ParseCIYAML(data []byte) (*ParsedCI, error) {
 			if v.Kind != yaml.MappingNode && v.Kind != yaml.ScalarNode {
 				continue
 			}
-			job := parseJob(k, v)
-			out.Jobs = append(out.Jobs, job)
+			out.Jobs = append(out.Jobs, parseJob(k, v))
 		}
 	}
-	out.RawHints = collectVars(text)
-	return out, nil
 }
 
 func sanitizeForParse(s string) string {
@@ -282,9 +308,11 @@ func parseIncludeItem(n *yaml.Node) []Include {
 	return []Include{inc}
 }
 
-func parseSpecInputs(n *yaml.Node) []string {
+// parseSpecInputs returns input keys and string defaults from `spec: inputs:`.
+func parseSpecInputs(n *yaml.Node) (keys []string, defaults map[string]string) {
+	defaults = map[string]string{}
 	if n.Kind != yaml.MappingNode {
-		return nil
+		return nil, defaults
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		if n.Content[i].Value != "inputs" {
@@ -292,15 +320,36 @@ func parseSpecInputs(n *yaml.Node) []string {
 		}
 		inputs := n.Content[i+1]
 		if inputs.Kind != yaml.MappingNode {
-			return nil
+			return nil, defaults
 		}
-		var keys []string
 		for j := 0; j+1 < len(inputs.Content); j += 2 {
-			keys = append(keys, inputs.Content[j].Value)
+			name := inputs.Content[j].Value
+			keys = append(keys, name)
+			def := specInputDefault(inputs.Content[j+1])
+			if def != "" {
+				defaults[name] = def
+			}
 		}
-		return keys
+		return keys, defaults
 	}
-	return nil
+	return nil, defaults
+}
+
+func specInputDefault(n *yaml.Node) string {
+	if n == nil {
+		return ""
+	}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		return n.Value
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if n.Content[i].Value == "default" {
+				return scalar(n.Content[i+1])
+			}
+		}
+	}
+	return ""
 }
 
 func scalar(n *yaml.Node) string {

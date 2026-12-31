@@ -187,21 +187,19 @@ func NoteBody(r *Result) string {
 }
 
 // ExamplePinVersion returns the release pin for ExampleJob from the running binary.
+// Strips a leading "v" and git-describe / -dev suffixes so URLs match goreleaser assets.
 func ExamplePinVersion() string {
-	v := strings.TrimSpace(version.Version)
-	if v == "" || v == "unknown" {
-		return "0.0.0"
-	}
-	// Strip build metadata / -dev so the download URL matches a release tag.
-	if i := strings.IndexAny(v, "-+"); i > 0 {
-		v = v[:i]
-	}
-	return v
+	return version.Pin()
 }
 
 // ExampleJob is a sample .gitlab-ci.yml that posts impact on template MRs.
 func ExampleJob() string {
-	pin := ExamplePinVersion()
+	return ExampleJobWithPin(ExamplePinVersion())
+}
+
+// ExampleJobWithPin is ExampleJob pinned to an explicit release version (no leading "v").
+func ExampleJobWithPin(pin string) string {
+	pin = version.ReleasePin(pin)
 	return `# .gitlab-ci.yml of the templates project
 #
 # CI/CD variables (masked; CIROOTS_TOKEN must not be "Protected", otherwise

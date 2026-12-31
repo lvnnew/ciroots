@@ -306,6 +306,7 @@ def main() -> None:
         "svc-inputs",
         "svc-broken",
         "svc-vars",
+        "svc-spec",
     ):
         consumers[svc] = ensure_project(api, svc, svc, apps, f"acme/apps/{svc}")
 

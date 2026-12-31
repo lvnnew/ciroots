@@ -1,7 +1,8 @@
+# Real GitLab form: spec header + --- + body (multi-document).
 spec:
   inputs:
     leaf:
       default: templates/nested-child.yml
-
+---
 include:
   - local: $[[ inputs.leaf ]]

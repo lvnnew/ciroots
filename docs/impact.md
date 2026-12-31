@@ -18,7 +18,7 @@ ciroots impact --project northwind/ci-templates \
 ciroots impact --example-job   # print a ready-to-paste .gitlab-ci.yml
 ```
 
-`--example-job` pins `CIROOTS_VERSION` from the running binary and verifies checksums with an exact filename match (so SBOM lines in the checksums file do not fail the job).
+`--example-job` pins `CIROOTS_VERSION` from the running binary (semver without a leading `v`, git-describe/`-dev` stripped so URLs match goreleaser assets) and verifies checksums with an exact filename match (so SBOM lines in the checksums file do not fail the job). Override with `--pin-version 0.1.0` for local `make build` binaries when needed.
 
 Default output is markdown. Use `--format table|json|csv` for other formats. When the snapshot has unresolved `$variables` in includes, the markdown/MR note warns that consumers may be hidden.
 

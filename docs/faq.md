@@ -14,7 +14,7 @@ No. `variables:` values are ignored during parse. Only structural data (includes
 
 ### What include types are supported?
 
-`local` (incl. globs), `project`+`file`+`ref`, `template`, `component` (recorded), `remote` (recorded, not fetched by default), `trigger:include`, `spec:inputs` keys, `include:rules` marked conditional. Cycles and depth limits are detected. `!reference` and YAML anchors are tolerated.
+`local` (incl. globs), `project`+`file`+`ref`, `template`, `component` (recorded), `remote` (recorded, not fetched by default), `trigger:include`, `spec:inputs` (keys + defaults; `$[[ inputs.x ]]` in paths), multi-document `spec:` / `---` files, `include:rules` marked conditional. Cycles and depth limits are detected. `!reference` and YAML anchors are tolerated.
 
 ### Are components expanded?
 

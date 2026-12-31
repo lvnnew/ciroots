@@ -1,0 +1,8 @@
+# QA form: multi-doc spec + body with $[[ inputs.which ]]
+spec:
+  inputs:
+    which:
+      default: go-test
+---
+include:
+  - local: templates/$[[ inputs.which ]].yml

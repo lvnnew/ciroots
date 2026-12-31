@@ -277,8 +277,16 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 	e.files[key] = sf
 	e.mu.Unlock()
 
+	// GitLab: spec defaults, then caller include `inputs:` (caller wins). Never YAML variables:.
+	fileInputs := mergeInputMaps(parsed.InputDefaults, inputs)
+	known := e.projectKnown(project, ref)
+	for k, v := range fileInputs {
+		expanded, _ := ExpandKnown(v, known)
+		fileInputs[k] = expanded
+	}
+
 	for _, inc := range parsed.Includes {
-		if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, "", inputs); err != nil {
+		if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, "", fileInputs); err != nil {
 			return err
 		}
 	}
@@ -287,13 +295,24 @@ func (e *Engine) resolveFile(ctx context.Context, project, filePath, ref string,
 			continue
 		}
 		for _, inc := range j.Trigger.Include {
-			if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, j.Name, inputs); err != nil {
+			if err := e.handleInclude(ctx, project, filePath, ref, key, inc, depth, j.Name, fileInputs); err != nil {
 				return err
 			}
 		}
 	}
 	_ = fromKey
 	return nil
+}
+
+func mergeInputMaps(defaults, override map[string]string) map[string]string {
+	out := map[string]string{}
+	for k, v := range defaults {
+		out[k] = v
+	}
+	for k, v := range override {
+		out[k] = v
+	}
+	return out
 }
 
 func (e *Engine) handleInclude(ctx context.Context, curProject, curPath, curRef, fromKey string, inc Include, depth int, consumerJob string, fileInputs map[string]string) error {
