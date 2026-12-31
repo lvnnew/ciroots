@@ -15,7 +15,7 @@ Bugfix after independent QA of v0.1.0.
 - **Inputs:** expand `$[[ inputs.x ]]` in include paths using the include's `inputs:` map (defaults from `spec:` + caller overrides); parse multi-document `spec:` / `---` CI YAML like GitLab
 - **Example job pin:** release builds (goreleaser ldflags) pin their own version; snapshots / git-describe / `-dev` resolve GitHub `releases/latest` at job runtime (checksum verified). No hardcoded fallback release. Override with `--pin-version`; Makefile strips `v` from `git describe`
 - **Inputs cache:** re-expand includes per file + effective inputs (defaults + overrides) so the same file included twice with different inputs keeps both results
-- **Input functions:** `$[[ inputs.x | expand_vars|truncate|posix_escape|slugify ]]` (and `posix_quote` alias); warn on unknown functions
+- **Input functions:** `$[[ inputs.x | expand_vars|truncate|posix_escape|slugify ]]` (and `posix_quote` alias); warn on unknown functions. `expand_vars` uses the **including consumer** project's CI variables (`--expand-project-vars` / `--var`), matching GitLab — not the template project's
 - **Multi-doc limit:** CI YAML with 3+ documents is `invalid_config` (GitLab CE rejects them); no outbound include edges; audit rule `invalid-config`
 
 ## [0.1.0] — 2026-12-31

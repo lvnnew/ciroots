@@ -368,6 +368,22 @@ def main() -> None:
             if code != 200:
                 print(f"warn: set variable {key}: HTTP {code} {resp}", flush=True)
 
+    print("project CI variable LEAF_NAME for svc-expand…", flush=True)
+    code, resp = api.call(
+        "POST",
+        f"/projects/{consumers['svc-expand']}/variables",
+        {"key": "LEAF_NAME", "value": "go-test", "protected": False, "masked": False},
+    )
+    if code == 400 and isinstance(resp, dict) and "has already been taken" in str(resp).lower():
+        api.call(
+            "PUT",
+            f"/projects/{consumers['svc-expand']}/variables/LEAF_NAME",
+            {"value": "go-test"},
+        )
+    elif code >= 400 and code != 201:
+        if code != 200:
+            raise SystemExit(f"LEAF_NAME var failed {code}: {resp}")
+
     print("archive legacy-svc…", flush=True)
     api.call("POST", f"/projects/{arch}/archive")
 
