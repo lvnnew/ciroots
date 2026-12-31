@@ -1,0 +1,10 @@
+# Project CI variable LEAF_NAME=go-test (seeded). expand_vars must use this consumer, not the template project.
+include:
+  - project: acme/platform/ci-templates
+    file: templates/expand-entry.yml
+    ref: main
+
+job:
+  extends: .go-test
+  script:
+    - echo expand-vars-consumer-ok

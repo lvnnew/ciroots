@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/lvnnew/ciroots/internal/resolve"
 	"github.com/lvnnew/ciroots/internal/snapshot"
 )
 
@@ -52,6 +53,8 @@ func Run(snap *snapshot.Snapshot) *Report {
 	findings = append(findings, unusedHiddenJobs(snap)...)
 	findings = append(findings, versionSpread(snap)...)
 	findings = append(findings, outdatedHints(snap)...)
+	findings = append(findings, includeLimitExceeded(snap)...)
+	findings = append(findings, invalidConfig(snap)...)
 
 	sort.Slice(findings, func(i, j int) bool {
 		if severityOrder[findings[i].Severity] != severityOrder[findings[j].Severity] {
@@ -189,11 +192,16 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 			Evidence: e.Error,
 		})
 	}
+	idx := snap.Index()
 	for _, f := range snap.Files {
-		if f.NoCI || f.Forbidden || f.External || f.NotScanned {
+		if f.NoCI || f.Forbidden || f.External || f.NotScanned || f.InvalidConfig {
 			continue
 		}
 		if !f.Broken {
+			continue
+		}
+		// Prefer consumer-edge attribution when an inbound include exists.
+		if len(idx.InEdges[f.Key]) > 0 {
 			continue
 		}
 		n++
@@ -209,6 +217,105 @@ func brokenIncludes(snap *snapshot.Snapshot) []Finding {
 		})
 	}
 	return out
+}
+
+func invalidConfig(snap *snapshot.Snapshot) []Finding {
+	var out []Finding
+	n := 0
+	for _, f := range snap.Files {
+		if !f.InvalidConfig {
+			continue
+		}
+		n++
+		out = append(out, Finding{
+			ID:       fmt.Sprintf("invalid-config-%d", n),
+			Rule:     "invalid-config",
+			Severity: SeverityHigh,
+			Project:  f.ProjectPath,
+			File:     f.Path,
+			Ref:      f.Ref,
+			Message:  f.Error,
+			Evidence: "GitLab rejects CI configs with more than two YAML documents",
+		})
+	}
+	return out
+}
+
+func includeLimitExceeded(snap *snapshot.Snapshot) []Finding {
+	idx := snap.Index()
+	var out []Finding
+	n := 0
+	for _, p := range snap.Projects {
+		ci := p.CIConfigPath
+		if ci == "" {
+			ci = ".gitlab-ci.yml"
+		}
+		roots := []string{
+			snapshot.FileKey(p.Path, p.DefaultBranch, ci),
+			snapshot.FileKey(p.Path, "HEAD", ci),
+		}
+		seenRoot := map[string]struct{}{}
+		count := 0
+		for _, root := range roots {
+			if _, ok := seenRoot[root]; ok {
+				continue
+			}
+			seenRoot[root] = struct{}{}
+			if _, ok := idx.ByKey[root]; !ok && p.DefaultBranch != "" && !strings.HasSuffix(root, "@HEAD:"+ci) {
+				continue
+			}
+			c := countReachableIncludes(idx, root)
+			if c > count {
+				count = c
+			}
+		}
+		if count <= resolveMaxNestedIncludes() {
+			continue
+		}
+		n++
+		out = append(out, Finding{
+			ID:       fmt.Sprintf("include-limit-%d", n),
+			Rule:     "include-limit",
+			Severity: SeverityMedium,
+			Project:  p.Path,
+			File:     ci,
+			Message:  fmt.Sprintf("expanded include graph has %d includes (GitLab rejects >150 nested includes)", count),
+		})
+	}
+	return out
+}
+
+func resolveMaxNestedIncludes() int { return resolve.MaxNestedIncludes }
+
+func countReachableIncludes(idx *snapshot.Index, root string) int {
+	if idx == nil || root == "" {
+		return 0
+	}
+	seen := map[string]struct{}{}
+	var stack []string
+	stack = append(stack, root)
+	visitedFiles := map[string]struct{}{root: {}}
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, e := range idx.OutEdges[cur] {
+			ek := e.ID
+			if ek == "" {
+				ek = e.FromKey + "->" + e.ToKey + "|" + e.ToPath
+			}
+			if _, ok := seen[ek]; ok {
+				continue
+			}
+			seen[ek] = struct{}{}
+			if e.ToKey != "" {
+				if _, ok := visitedFiles[e.ToKey]; !ok {
+					visitedFiles[e.ToKey] = struct{}{}
+					stack = append(stack, e.ToKey)
+				}
+			}
+		}
+	}
+	return len(seen)
 }
 
 func min(a, b int) int {

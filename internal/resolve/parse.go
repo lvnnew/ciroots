@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"fmt"
+	"io"
 	"regexp"
 	"strings"
 
@@ -15,14 +16,19 @@ var reservedTop = map[string]struct{}{
 	"workflow": {}, "default": {}, "spec": {},
 }
 
-// ParsedCI is a sanitized view of a CI YAML document.
+// ParsedCI is a sanitized view of a CI YAML document (all YAML documents in the file).
 type ParsedCI struct {
-	Stages    []string
-	Jobs      []ParsedJob
-	Includes  []Include
-	InputKeys []string
-	HasSpec   bool
-	RawHints  []string // unresolved variable names seen
+	Stages           []string
+	Jobs             []ParsedJob
+	Includes         []Include
+	InputKeys        []string
+	InputDefaults    map[string]string // spec.inputs.*.default (stringified); never secrets from variables:
+	HasSpec          bool
+	DocCount         int
+	InvalidConfig    bool   // e.g. too many YAML documents (GitLab rejects 3+)
+	InvalidReason    string // human-readable
+	RawHints         []string
+	UnknownFunctions []string // $[[ inputs.x | unknown ]] names (for warnings)
 }
 
 type ParsedJob struct {
@@ -55,41 +61,82 @@ type Include struct {
 }
 
 var (
-	varPattern   = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
+	varPattern = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
+	// inputs.name with optional | function | function… (GitLab max 3 functions).
+	inputPattern = regexp.MustCompile(`\$\[\[\s*inputs\.([A-Za-z0-9_-]+)((?:\s*\|\s*[^|\]]+)*)\s*\]\]`)
 	referenceTag = regexp.MustCompile(`!reference\s*\[([^\]]+)\]`)
 )
 
-// ParseCIYAML parses CI YAML, tolerating !reference and anchors.
+// MaxCIYAMLDocuments is GitLab's limit (spec header + body). More documents are invalid.
+const MaxCIYAMLDocuments = 2
+
+// ParseCIYAML parses CI YAML (all documents), tolerating !reference and anchors.
+// GitLab component / spec files use `spec:` then `---` then the body; both are read.
 func ParseCIYAML(data []byte) (*ParsedCI, error) {
 	text := sanitizeForParse(string(data))
-	var root yaml.Node
-	if err := yaml.Unmarshal([]byte(text), &root); err != nil {
-		// Best-effort: strip remaining tags
+	out, err := parseCIYAMLDocs(text)
+	if err != nil {
 		text2 := stripYAMLTags(text)
-		if err2 := yaml.Unmarshal([]byte(text2), &root); err2 != nil {
+		out, err = parseCIYAMLDocs(text2)
+		if err != nil {
 			return nil, fmt.Errorf("parse CI YAML: %w", err)
 		}
 	}
-	doc := &root
-	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
-		doc = root.Content[0]
-	}
-	if doc.Kind != yaml.MappingNode {
-		return &ParsedCI{}, nil
-	}
+	out.RawHints = collectVars(text)
+	return out, nil
+}
 
-	out := &ParsedCI{}
+func parseCIYAMLDocs(text string) (*ParsedCI, error) {
+	out := &ParsedCI{InputDefaults: map[string]string{}}
+	dec := yaml.NewDecoder(strings.NewReader(text))
+	for {
+		var root yaml.Node
+		err := dec.Decode(&root)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		out.DocCount++
+		doc := &root
+		if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
+			doc = root.Content[0]
+		}
+		if doc.Kind != yaml.MappingNode {
+			continue
+		}
+		mergeCIDoc(out, doc)
+	}
+	if out.DocCount > MaxCIYAMLDocuments {
+		out.InvalidConfig = true
+		out.InvalidReason = fmt.Sprintf("CI YAML has %d documents (GitLab allows at most %d: spec header + body)", out.DocCount, MaxCIYAMLDocuments)
+		// Do not expose includes/jobs from an invalid config — matches GitLab rejection.
+		out.Includes = nil
+		out.Jobs = nil
+		out.Stages = nil
+	}
+	return out, nil
+}
+
+func mergeCIDoc(out *ParsedCI, doc *yaml.Node) {
 	for i := 0; i+1 < len(doc.Content); i += 2 {
 		k := doc.Content[i].Value
 		v := doc.Content[i+1]
 		switch k {
 		case "stages", "types":
-			out.Stages = stringSeq(v)
+			out.Stages = append(out.Stages, stringSeq(v)...)
 		case "include":
 			out.Includes = append(out.Includes, parseIncludes(v)...)
 		case "spec":
 			out.HasSpec = true
-			out.InputKeys = append(out.InputKeys, parseSpecInputs(v)...)
+			keys, defaults := parseSpecInputs(v)
+			out.InputKeys = append(out.InputKeys, keys...)
+			for dk, dv := range defaults {
+				if _, exists := out.InputDefaults[dk]; !exists {
+					out.InputDefaults[dk] = dv
+				}
+			}
 		case "variables":
 			// Intentionally ignore values — never store secrets.
 			continue
@@ -100,12 +147,9 @@ func ParseCIYAML(data []byte) (*ParsedCI, error) {
 			if v.Kind != yaml.MappingNode && v.Kind != yaml.ScalarNode {
 				continue
 			}
-			job := parseJob(k, v)
-			out.Jobs = append(out.Jobs, job)
+			out.Jobs = append(out.Jobs, parseJob(k, v))
 		}
 	}
-	out.RawHints = collectVars(text)
-	return out, nil
 }
 
 func sanitizeForParse(s string) string {
@@ -281,9 +325,11 @@ func parseIncludeItem(n *yaml.Node) []Include {
 	return []Include{inc}
 }
 
-func parseSpecInputs(n *yaml.Node) []string {
+// parseSpecInputs returns input keys and string defaults from `spec: inputs:`.
+func parseSpecInputs(n *yaml.Node) (keys []string, defaults map[string]string) {
+	defaults = map[string]string{}
 	if n.Kind != yaml.MappingNode {
-		return nil
+		return nil, defaults
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		if n.Content[i].Value != "inputs" {
@@ -291,15 +337,36 @@ func parseSpecInputs(n *yaml.Node) []string {
 		}
 		inputs := n.Content[i+1]
 		if inputs.Kind != yaml.MappingNode {
-			return nil
+			return nil, defaults
 		}
-		var keys []string
 		for j := 0; j+1 < len(inputs.Content); j += 2 {
-			keys = append(keys, inputs.Content[j].Value)
+			name := inputs.Content[j].Value
+			keys = append(keys, name)
+			def := specInputDefault(inputs.Content[j+1])
+			if def != "" {
+				defaults[name] = def
+			}
 		}
-		return keys
+		return keys, defaults
 	}
-	return nil
+	return nil, defaults
+}
+
+func specInputDefault(n *yaml.Node) string {
+	if n == nil {
+		return ""
+	}
+	switch n.Kind {
+	case yaml.ScalarNode:
+		return n.Value
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if n.Content[i].Value == "default" {
+				return scalar(n.Content[i+1])
+			}
+		}
+	}
+	return ""
 }
 
 func scalar(n *yaml.Node) string {
@@ -353,6 +420,8 @@ func appendUnique(ss []string, s string) []string {
 }
 
 // ExpandKnown replaces $VAR / ${VAR} when present in known; returns unresolved names.
+// Does not expand YAML `variables:` — GitLab also does not use same-file YAML variables
+// for include path expansion the way project/predefined CI variables work.
 func ExpandKnown(s string, known map[string]string) (expanded string, unresolved []string) {
 	unresolved = []string{}
 	expanded = varPattern.ReplaceAllStringFunc(s, func(m string) string {
@@ -368,4 +437,174 @@ func ExpandKnown(s string, known map[string]string) (expanded string, unresolved
 		return m
 	})
 	return expanded, unresolved
+}
+
+// ExpandInputsResult holds expansion output and diagnostics.
+type ExpandInputsResult struct {
+	Expanded         string
+	Unresolved       []string
+	UnknownFunctions []string
+}
+
+// ExpandInputs replaces $[[ inputs.name | fn… ]] using inputs + optional known vars for expand_vars.
+func ExpandInputs(s string, inputs map[string]string) (expanded string, unresolved []string) {
+	r := ExpandInputsWith(s, inputs, nil)
+	return r.Expanded, r.Unresolved
+}
+
+// ExpandInputsWith applies GitLab input interpolation functions (expand_vars, truncate, posix_escape, slugify).
+func ExpandInputsWith(s string, inputs, known map[string]string) ExpandInputsResult {
+	res := ExpandInputsResult{Unresolved: []string{}, UnknownFunctions: []string{}}
+	if inputs == nil {
+		inputs = map[string]string{}
+	}
+	res.Expanded = inputPattern.ReplaceAllStringFunc(s, func(m string) string {
+		sub := inputPattern.FindStringSubmatch(m)
+		if len(sub) < 2 {
+			return m
+		}
+		name := sub[1]
+		v, ok := inputs[name]
+		if !ok {
+			res.Unresolved = appendUnique(res.Unresolved, "inputs."+name)
+			return m
+		}
+		funcs := parseInputFuncs(sub[2])
+		if len(funcs) > 3 {
+			funcs = funcs[:3]
+		}
+		for _, fn := range funcs {
+			nv, unknown := applyInputFunc(v, fn, known)
+			if unknown != "" {
+				res.UnknownFunctions = appendUnique(res.UnknownFunctions, unknown)
+				continue
+			}
+			v = nv
+		}
+		return v
+	})
+	return res
+}
+
+func parseInputFuncs(pipeExpr string) []string {
+	pipeExpr = strings.TrimSpace(pipeExpr)
+	if pipeExpr == "" {
+		return nil
+	}
+	parts := strings.Split(pipeExpr, "|")
+	var out []string
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func applyInputFunc(v, fn string, known map[string]string) (string, string) {
+	fn = strings.TrimSpace(fn)
+	name, args := fn, ""
+	if i := strings.Index(fn, "("); i >= 0 {
+		name = strings.TrimSpace(fn[:i])
+		args = strings.TrimSuffix(strings.TrimSpace(fn[i+1:]), ")")
+	}
+	switch name {
+	case "expand_vars":
+		expanded, _ := ExpandKnown(v, known)
+		return expanded, ""
+	case "truncate":
+		return truncateInput(v, args), ""
+	case "posix_escape", "posix_quote": // posix_quote alias some docs; GitLab name is posix_escape
+		return posixEscape(v), ""
+	case "slugify":
+		return slugifyInput(v), ""
+	default:
+		return v, name
+	}
+}
+
+func truncateInput(v, args string) string {
+	parts := strings.Split(args, ",")
+	if len(parts) != 2 {
+		return v
+	}
+	offset := atoiSafe(strings.TrimSpace(parts[0]))
+	length := atoiSafe(strings.TrimSpace(parts[1]))
+	runes := []rune(v)
+	if offset < 0 {
+		offset = 0
+	}
+	if offset >= len(runes) {
+		return ""
+	}
+	end := offset + length
+	if length < 0 || end > len(runes) {
+		end = len(runes)
+	}
+	return string(runes[offset:end])
+}
+
+func atoiSafe(s string) int {
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
+}
+
+func posixEscape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '|', '&', ';', '<', '>', '(', ')', '$', '`', '\\', '"', '\'', ' ', '\t', '\n', '*', '?', '[', ']', '#', '~', '=', '%':
+			b.WriteByte('\\')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func slugifyInput(s string) string {
+	s = strings.ToLower(s)
+	var b strings.Builder
+	prevDash := false
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+			prevDash = false
+		default:
+			if !prevDash && b.Len() > 0 {
+				b.WriteByte('-')
+				prevDash = true
+			}
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}
+
+// ExpandPath expands $[[ inputs.x | fn… ]] then $VAR / ${VAR}. Values from YAML `variables:` are never used.
+func ExpandPath(s string, known map[string]string, inputs map[string]string) (expanded string, unresolved []string) {
+	expanded, unresolved, _ = ExpandPathFull(s, known, known, inputs)
+	return expanded, unresolved
+}
+
+// ExpandPathFull expands inputs (expand_vars uses expandVarsKnown) then residual $VAR with pathKnown.
+// GitLab: expand_vars uses the including (pipeline) project's variables; other path $VARs use the file project.
+func ExpandPathFull(s string, pathKnown, expandVarsKnown map[string]string, inputs map[string]string) (expanded string, unresolved, unknownFns []string) {
+	if expandVarsKnown == nil {
+		expandVarsKnown = pathKnown
+	}
+	r := ExpandInputsWith(s, inputs, expandVarsKnown)
+	expanded, u2 := ExpandKnown(r.Expanded, pathKnown)
+	return expanded, append(r.Unresolved, u2...), r.UnknownFunctions
+}
+
+// HasUnresolved reports whether s still contains $VAR or $[[ inputs.x ]] placeholders.
+func HasUnresolved(s string) bool {
+	return strings.Contains(s, "$")
 }

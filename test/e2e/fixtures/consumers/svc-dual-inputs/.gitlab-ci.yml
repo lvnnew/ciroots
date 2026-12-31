@@ -1,0 +1,14 @@
+# Same template file twice: defaults → other.yml, override → go-test.yml.
+include:
+  - project: acme/platform/ci-templates
+    file: templates/param-include.yml
+    ref: main
+  - project: acme/platform/ci-templates
+    file: templates/param-include.yml
+    ref: main
+    inputs:
+      which: go-test
+
+job:
+  script:
+    - echo dual-inputs-ok

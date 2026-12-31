@@ -18,7 +18,9 @@ ciroots impact --project northwind/ci-templates \
 ciroots impact --example-job   # print a ready-to-paste .gitlab-ci.yml
 ```
 
-Default output is markdown. Use `--format table|json|csv` for other formats.
+`--example-job` pins `CIROOTS_VERSION` from a published release binary (semver without a leading `v`). Snapshots, git-describe, and `-dev` builds resolve GitHub `releases/latest` at job runtime and verify checksums with an exact filename match (so SBOM lines in the checksums file do not fail the job). Override with `--pin-version 0.1.1` when you want a fixed download.
+
+Default output is markdown. Use `--format table|json|csv` for other formats. When the snapshot has unresolved `$variables` in includes, the markdown/MR note warns that consumers may be hidden.
 
 Consumers that use a template through `component:` or `remote:` are recorded in the snapshot but not matched by `impact`.
 
@@ -50,7 +52,7 @@ Consumers that use a template through `component:` or `remote:` are recorded in 
 - `ciroots-snapshot` scans on default-branch pipelines (add a pipeline schedule to keep it fresh) and stores `snapshot.json` as an artifact;
 - `ciroots-impact` runs on merge requests, downloads that artifact and comments on the MR, without rescanning the group.
 
-Both download a pinned release binary (arch from `uname -m`, SHA-256 verified) into Alpine (`stage: test`). GitLab does not create a pipeline whose only jobs are in `.pre` or `.post`, so a snapshot-only schedule or an impact-only MR pipeline would never run. If the project defines a custom `stages` list, change `stage: test` to one of those stages.
+Both download a release binary (arch from `uname -m`, SHA-256 verified) into Alpine (`stage: test`) — pinned for release builds, or resolved from `releases/latest` otherwise. GitLab does not create a pipeline whose only jobs are in `.pre` or `.post`, so a snapshot-only schedule or an impact-only MR pipeline would never run. If the project defines a custom `stages` list, change `stage: test` to one of those stages.
 
 - If the default-branch snapshot artifact is missing or expired, `ciroots-impact` falls back to a fresh `scan`.
 - A partial scan (exit `3`) fails the snapshot job; the MR job then rescans or keeps the last successful artifact.

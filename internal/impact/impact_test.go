@@ -48,6 +48,7 @@ func TestAnalyzeFiles(t *testing.T) {
 }
 
 func TestExampleJob(t *testing.T) {
+	// Default Version is a non-release (-dev); job must resolve releases/latest.
 	job := ExampleJob()
 	var doc map[string]any
 	if err := yaml.Unmarshal([]byte(job), &doc); err != nil {
@@ -59,7 +60,7 @@ func TestExampleJob(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`CIROOTS_VERSION: "0.1.0"`,
+		"releases/latest",
 		"uname -m",
 		"sha256sum -c",
 		"checksum mismatch",
@@ -78,10 +79,15 @@ func TestExampleJob(t *testing.T) {
 			t.Errorf("example job lacks %q", want)
 		}
 	}
-	for _, banned := range []string{"go install", "@latest", "CIROOTS_TOKEN: $CIROOTS_TOKEN", "glab", "--lint", "linux_amd64.tar.gz\" | tar", "stage: .pre", "stage: .post"} {
+	for _, banned := range []string{"go install", "@latest", "CIROOTS_TOKEN: $CIROOTS_TOKEN", "glab", "--lint", "linux_amd64.tar.gz\" | tar", "stage: .pre", "stage: .post", `CIROOTS_VERSION: "0.1.0-dev"`} {
 		if strings.Contains(job, banned) {
 			t.Errorf("example job must not contain %q", banned)
 		}
+	}
+	// Explicit pin still hardcodes the version.
+	pinned := ExampleJobWithPin("0.1.1")
+	if !strings.Contains(pinned, `CIROOTS_VERSION: "0.1.1"`) || strings.Contains(pinned, "releases/latest") {
+		t.Fatal("pinned job must hardcode version and skip latest redirect")
 	}
 }
 

@@ -27,6 +27,9 @@ func newWhoUsesCmd() *cobra.Command {
 			if snap.Meta.Partial {
 				_, _ = fmt.Fprintf(os.Stderr, "warning: partial snapshot (%s) — results may be incomplete\n", snap.Meta.PartialReason)
 			}
+			if n := query.CountUnresolvedIncludes(snap); n > 0 {
+				_, _ = fmt.Fprintf(os.Stderr, "warning: %s\n", query.UnresolvedWarning(n))
+			}
 			usages, err := query.WhoUses(snap, args[0])
 			if err != nil {
 				return err

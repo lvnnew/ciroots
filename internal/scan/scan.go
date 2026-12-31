@@ -24,18 +24,22 @@ const ExitPartial = 3
 var errListingTimeout = errors.New("scan timed out while listing projects (increase --timeout or narrow --group/--project)")
 
 type Options struct {
-	BaseURL         string
-	Token           string
-	Group           string
-	Projects        []string
-	IncludeArchived bool
-	Concurrency     int
-	LocalDir        string
-	KnownVars       map[string]string
-	FetchRemotes    bool
-	Progress        func(string)
-	Timeout         time.Duration // 0 = no extra timeout beyond ctx
-	MaxRateWait     time.Duration // 0 = gitlab.DefaultMaxRateWait (1m)
+	BaseURL           string
+	Token             string
+	Group             string
+	Projects          []string
+	IncludeArchived   bool
+	Concurrency       int
+	LocalDir          string
+	KnownVars         map[string]string
+	ExpandProjectVars bool     // opt-in: fetch only referenced project/group CI variables
+	TemplateProjects  []string // explicit template repos to walk for unused files
+	DiscoverTemplates bool     // auto-walk projects that look like template repos
+	CACertFile        string   // PEM CA bundle (also CIROOTS_CA_CERT)
+	FetchRemotes      bool
+	Progress          func(string)
+	Timeout           time.Duration // 0 = no extra timeout beyond ctx
+	MaxRateWait       time.Duration // 0 = gitlab.DefaultMaxRateWait (1m)
 }
 
 func Run(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
@@ -69,6 +73,11 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 	client := gitlab.New(opts.BaseURL, opts.Token)
 	if opts.MaxRateWait > 0 {
 		client.MaxRateWait = opts.MaxRateWait
+	}
+	if opts.CACertFile != "" {
+		if err := client.SetCACertFile(opts.CACertFile); err != nil {
+			return nil, err
+		}
 	}
 	client.OnRateLimit = func(wait time.Duration) {
 		opts.Progress(fmt.Sprintf("rate limited by GitLab — Retry-After %s", wait.Round(time.Second)))
@@ -121,12 +130,60 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 
 	opts.Progress(fmt.Sprintf("scanning %d projects…", len(projects)))
 	fetcher := gitlab.NewFetcher(client)
+	projectIDs := map[string]int64{}
+	for _, p := range projects {
+		if p.ID != 0 {
+			projectIDs[p.Path] = p.ID
+		}
+	}
+	var resolveVar resolve.VarResolver
+	if opts.ExpandProjectVars {
+		varCache := sync.Map{}
+		type cachedVar struct {
+			val string
+			ok  bool
+		}
+		resolveVar = func(ctx context.Context, project, key string) (string, bool) {
+			cacheKey := project + "|" + key
+			if v, ok := varCache.Load(cacheKey); ok {
+				cv := v.(cachedVar)
+				return cv.val, cv.ok
+			}
+			if val, err := client.GetProjectVariable(ctx, project, key); err == nil {
+				varCache.Store(cacheKey, cachedVar{val: val, ok: true})
+				return val, true
+			}
+			// Walk parent namespaces for group variables (nearest first).
+			parts := strings.Split(project, "/")
+			for i := len(parts) - 1; i >= 1; i-- {
+				group := strings.Join(parts[:i], "/")
+				gkey := "group:" + group + "|" + key
+				if v, ok := varCache.Load(gkey); ok {
+					cv := v.(cachedVar)
+					varCache.Store(cacheKey, cv)
+					return cv.val, cv.ok
+				}
+				if val, err := client.GetGroupVariable(ctx, group, key); err == nil {
+					cv := cachedVar{val: val, ok: true}
+					varCache.Store(gkey, cv)
+					varCache.Store(cacheKey, cv)
+					return val, true
+				}
+				varCache.Store(gkey, cachedVar{})
+			}
+			varCache.Store(cacheKey, cachedVar{})
+			return "", false
+		}
+	}
 	engine := resolve.NewEngine(fetcher, resolve.Options{
 		FetchRemotes:    opts.FetchRemotes,
 		KnownVars:       mergeKnown(opts.BaseURL, opts.KnownVars),
+		ResolveVar:      resolveVar,
+		BaseURL:         opts.BaseURL,
 		Concurrency:     opts.Concurrency,
 		OnProgress:      opts.Progress,
 		DefaultBranches: defaults,
+		ProjectIDs:      projectIDs,
 	})
 
 	sem := semaphore.NewWeighted(int64(opts.Concurrency))
@@ -175,6 +232,16 @@ func scanGitLab(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 		})
 	}
 	waitErr := g.Wait()
+
+	if opts.DiscoverTemplates || len(opts.TemplateProjects) > 0 {
+		discover := opts.DiscoverTemplates
+		if len(opts.TemplateProjects) > 0 {
+			discover = true
+		}
+		if discover && waitErr == nil && ctx.Err() == nil {
+			discoverTemplateOrphans(ctx, client, engine, projects, opts.TemplateProjects, opts.Progress)
+		}
+	}
 
 	snap := engine.Snapshot(projects, "gitlab", strings.TrimRight(opts.BaseURL, "/"), opts.Group)
 	snap.Meta.CapturedAt = time.Now().UTC()
@@ -275,7 +342,7 @@ func scanLocal(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 		defaults[p.Path] = p.DefaultBranch
 	}
 	engine := resolve.NewEngine(store, resolve.Options{
-		KnownVars:           opts.KnownVars,
+		KnownVars:           mergeKnown("", opts.KnownVars),
 		Concurrency:         opts.Concurrency,
 		OnProgress:          opts.Progress,
 		RecordTemplatesOnly: true,
@@ -318,6 +385,9 @@ func scanLocal(ctx context.Context, opts Options) (*snapshot.Snapshot, error) {
 			return snap, nil
 		}
 	}
+	if opts.DiscoverTemplates || len(opts.TemplateProjects) > 0 {
+		discoverLocalTemplateOrphans(opts.LocalDir, store, engine, projects, opts.TemplateProjects, opts.Progress)
+	}
 	snap := engine.Snapshot(projects, "local", "", opts.LocalDir)
 	snap.Meta.CapturedAt = time.Now().UTC()
 	return snap, nil
@@ -348,8 +418,14 @@ func mergeKnown(baseURL string, extra map[string]string) map[string]string {
 		out["CI_SERVER_URL"] = baseURL
 		host := strings.TrimPrefix(baseURL, "https://")
 		host = strings.TrimPrefix(host, "http://")
+		proto := "https"
+		if strings.HasPrefix(baseURL, "http://") {
+			proto = "http"
+		}
 		out["CI_SERVER_HOST"] = host
 		out["CI_SERVER_FQDN"] = host
+		out["CI_SERVER_PROTOCOL"] = proto
+		out["CI_API_V4_URL"] = baseURL + "/api/v4"
 	}
 	for k, v := range extra {
 		out[k] = v

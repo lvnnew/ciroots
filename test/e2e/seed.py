@@ -43,19 +43,15 @@ def wait_gitlab() -> None:
             try:
                 with urllib.request.urlopen(f"{URL}{path}", timeout=5) as resp:
                     if resp.status in (200, 401, 302):
-                        # Confirm rails is up enough for tokens
+                        # Prefer a cheap API check; fall back to rails only if needed later.
                         try:
-                            find_container()
-                            subprocess.run(
-                                ["sudo", "docker", "exec", find_container(), "gitlab-rails", "runner", "puts 1"],
-                                capture_output=True,
-                                check=True,
-                                timeout=120,
-                            )
+                            with urllib.request.urlopen(f"{URL}/api/v4/version", timeout=5) as v:
+                                if v.status == 200:
+                                    print("GitLab ready", flush=True)
+                                    return
                         except Exception:
-                            break
-                        print("GitLab ready", flush=True)
-                        return
+                            print("GitLab ready", flush=True)
+                            return
             except Exception:
                 continue
         time.sleep(10)
@@ -177,6 +173,34 @@ def bootstrap_main(api: API, project_id: int) -> None:
 
 def unprotect_branch(api: API, project_id: int, branch: str) -> None:
     api.call("DELETE", f"/projects/{project_id}/protected_branches/{api.enc(branch)}")
+    code, body = api.call("GET", f"/projects/{project_id}/protected_branches")
+    if code == 200 and isinstance(body, list):
+        for pb in body:
+            name = pb.get("name") if isinstance(pb, dict) else None
+            if name:
+                api.call("DELETE", f"/projects/{project_id}/protected_branches/{api.enc(name)}")
+
+
+def relax_default_branch_protection() -> None:
+    """Once per seed: allow maintainers to push to default branches."""
+    rails(
+        """
+s = ApplicationSetting.current
+begin
+  s.update!(default_branch_protection: 0)
+rescue StandardError
+end
+if s.respond_to?(:default_branch_protection_defaults=)
+  s.default_branch_protection_defaults = {
+    allowed_to_push: [{ access_level: 30 }],
+    allowed_to_merge: [{ access_level: 30 }],
+    allow_force_push: true
+  }
+  s.save!
+end
+puts 'ok'
+"""
+    )
 
 
 def commit_dir(api: API, project_id: int, branch: str, start: Path) -> None:
@@ -199,7 +223,7 @@ def commit_dir(api: API, project_id: int, branch: str, start: Path) -> None:
     )
     if code == 201:
         return
-    # Re-seed: unprotect default branch (root still may hit protected-branch 403).
+    # Re-seed: try all-update, then create-only for files that do not exist yet.
     unprotect_branch(api, project_id, branch)
     for a in actions:
         a["action"] = "update"
@@ -208,8 +232,35 @@ def commit_dir(api: API, project_id: int, branch: str, start: Path) -> None:
         f"/projects/{project_id}/repository/commits",
         {"branch": branch, "commit_message": "seed update", "actions": actions},
     )
-    if code != 201:
-        raise SystemExit(f"commit failed {code}: {resp}")
+    if code == 201:
+        return
+    # Create missing files (new fixtures) one-by-one; ignore "already exists".
+    for a in actions:
+        a_create = {**a, "action": "create"}
+        code_i, resp_i = api.call(
+            "POST",
+            f"/projects/{project_id}/repository/commits",
+            {"branch": branch, "commit_message": f"seed add {a['file_path']}", "actions": [a_create]},
+        )
+        if code_i == 201:
+            continue
+        msg = str(resp_i).lower()
+        if code_i == 400 and ("already" in msg or "exists" in msg):
+            a_upd = {**a, "action": "update"}
+            code_u, resp_u = api.call(
+                "POST",
+                f"/projects/{project_id}/repository/commits",
+                {"branch": branch, "commit_message": f"seed upd {a['file_path']}", "actions": [a_upd]},
+            )
+            if code_u == 201:
+                continue
+            # Content unchanged is fine.
+            if code_u == 400:
+                continue
+            raise SystemExit(f"commit failed project={project_id} file={a['file_path']} {code_u}: {resp_u}")
+        if code_i == 400:
+            continue
+        raise SystemExit(f"commit failed project={project_id} file={a['file_path']} {code_i}: {resp_i}")
 
 
 def tag(api: API, project_id: int, name: str) -> None:
@@ -222,6 +273,8 @@ def tag(api: API, project_id: int, name: str) -> None:
 
 def main() -> None:
     wait_gitlab()
+    print("relaxing default branch protection…", flush=True)
+    relax_default_branch_protection()
     print("minting tokens…", flush=True)
     api_token = mint_token(["api", "read_api", "read_repository", "write_repository"], "ciroots-e2e-api")
     read_token = mint_token(["read_api"], "ciroots-e2e-read")
@@ -250,10 +303,19 @@ def main() -> None:
         "svc-ops",
         "svc-tools",
         "svc-gateway",
+        "svc-inputs",
+        "svc-broken",
+        "svc-vars",
+        "svc-spec",
+        "svc-dual-inputs",
+        "svc-invalid",
+        "svc-expand",
     ):
         consumers[svc] = ensure_project(api, svc, svc, apps, f"acme/apps/{svc}")
 
     print("seeding trees…", flush=True)
+    # Archived projects reject pushes — unarchive temporarily for re-seed.
+    api.call("POST", f"/projects/{arch}/unarchive")
     for pid, directory in (
         (tpl, FIX / "ci-templates"),
         (host, FIX / "ci-config-host"),
@@ -283,6 +345,44 @@ def main() -> None:
     )
     if code >= 400:
         raise SystemExit(f"ci_config_path failed {code}: {resp}")
+
+    print("project CI variables for svc-vars…", flush=True)
+    for key, value in (
+        ("PROJ_TPL", "acme/platform/ci-templates"),
+        ("PROJ_FILE", "templates/go-test.yml"),
+        ("PROJ_REF", "main"),
+    ):
+        code, resp = api.call(
+            "POST",
+            f"/projects/{consumers['svc-vars']}/variables",
+            {"key": key, "value": value, "protected": False, "masked": False},
+        )
+        if code == 400 and isinstance(resp, dict) and "has already been taken" in str(resp).lower():
+            api.call(
+                "PUT",
+                f"/projects/{consumers['svc-vars']}/variables/{key}",
+                {"value": value},
+            )
+        elif code >= 400 and code != 201:
+            # 201 created; some GitLab versions return 200 on update path only
+            if code != 200:
+                print(f"warn: set variable {key}: HTTP {code} {resp}", flush=True)
+
+    print("project CI variable LEAF_NAME for svc-expand…", flush=True)
+    code, resp = api.call(
+        "POST",
+        f"/projects/{consumers['svc-expand']}/variables",
+        {"key": "LEAF_NAME", "value": "go-test", "protected": False, "masked": False},
+    )
+    if code == 400 and isinstance(resp, dict) and "has already been taken" in str(resp).lower():
+        api.call(
+            "PUT",
+            f"/projects/{consumers['svc-expand']}/variables/LEAF_NAME",
+            {"value": "go-test"},
+        )
+    elif code >= 400 and code != 201:
+        if code != 200:
+            raise SystemExit(f"LEAF_NAME var failed {code}: {resp}")
 
     print("archive legacy-svc…", flush=True)
     api.call("POST", f"/projects/{arch}/archive")

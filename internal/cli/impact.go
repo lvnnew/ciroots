@@ -15,15 +15,16 @@ import (
 
 func newImpactCmd() *cobra.Command {
 	var (
-		project   string
-		mrProject string
-		base      string
-		head      string
-		files     []string
-		commentMR int
-		example   bool
-		baseURL   string
-		token     string
+		project    string
+		mrProject  string
+		base       string
+		head       string
+		files      []string
+		commentMR  int
+		example    bool
+		pinVersion string
+		baseURL    string
+		token      string
 	)
 	cmd := &cobra.Command{
 		Use:   "impact",
@@ -32,10 +33,15 @@ func newImpactCmd() *cobra.Command {
   ciroots impact --project acme/ci-templates --files templates/go.yml -s snapshot.json
   ciroots impact --project acme/ci-templates --base main --head HEAD -s snapshot.json --comment-mr 42
   ciroots impact --project acme/ci-templates --comment-mr 42 --mr-project 42 -s snapshot.json
-  ciroots impact --example-job`,
+  ciroots impact --example-job
+  ciroots impact --example-job --pin-version 0.1.0`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if example {
-				_, _ = fmt.Fprint(os.Stdout, impact.ExampleJob())
+				if pinVersion != "" {
+					_, _ = fmt.Fprint(os.Stdout, impact.ExampleJobWithPin(pinVersion))
+				} else {
+					_, _ = fmt.Fprint(os.Stdout, impact.ExampleJob())
+				}
 				return nil
 			}
 			if project == "" {
@@ -68,6 +74,12 @@ func newImpactCmd() *cobra.Command {
 			// Compare works anonymously for public projects.
 			if comment || (len(files) == 0 && base != "" && head != "") {
 				client = gitlab.New(baseURL, token)
+				ca := os.Getenv("CIROOTS_CA_CERT")
+				if ca != "" {
+					if err := client.SetCACertFile(ca); err != nil {
+						return err
+					}
+				}
 			}
 			ctx := cmd.Context()
 			if ctx == nil {
@@ -112,6 +124,7 @@ func newImpactCmd() *cobra.Command {
 	cmd.Flags().StringSliceVar(&files, "files", nil, "explicit changed file paths (skip compare API)")
 	cmd.Flags().IntVar(&commentMR, "comment-mr", 0, "create or update the impact note on this MR IID (token with api scope)")
 	cmd.Flags().BoolVar(&example, "example-job", false, "print an example .gitlab-ci.yml (snapshot + MR impact jobs)")
+	cmd.Flags().StringVar(&pinVersion, "pin-version", "", "with --example-job: pin CIROOTS_VERSION (semver without leading v; default: derived from binary)")
 	cmd.Flags().StringVar(&baseURL, "url", "", "GitLab base URL")
 	cmd.Flags().StringVar(&token, "token", "", "GitLab token")
 	return cmd
@@ -135,6 +148,9 @@ func printImpact(res *impact.Result) error {
 			res.Project, len(res.Affected), res.Moving, res.Pinned, res.Local))
 		if res.Partial {
 			_, _ = fmt.Fprintf(os.Stderr, "warning: partial snapshot (%s) — impact may be incomplete\n", res.PartialReason)
+		}
+		if res.UnresolvedIncludes > 0 {
+			_, _ = fmt.Fprintf(os.Stderr, "warning: %d unresolved include(s) may hide consumers\n", res.UnresolvedIncludes)
 		}
 		output.PrintTable(o, []string{"CONSUMER", "FILE", "TEMPLATE", "REF", "PIN"}, rows)
 		return nil

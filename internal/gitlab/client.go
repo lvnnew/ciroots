@@ -2,11 +2,14 @@ package gitlab
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -449,4 +452,68 @@ func looksLikeSHA(s string) bool {
 		}
 	}
 	return true
+}
+
+// SetCACertFile appends a PEM CA bundle to the client's TLS trust store (env: CIROOTS_CA_CERT).
+func (c *Client) SetCACertFile(path string) error {
+	if path == "" {
+		return nil
+	}
+	pem, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("read CA cert %s: %w", path, err)
+	}
+	pool, err := x509.SystemCertPool()
+	if err != nil || pool == nil {
+		pool = x509.NewCertPool()
+	}
+	if !pool.AppendCertsFromPEM(pem) {
+		return fmt.Errorf("CA cert %s: no certificates parsed", path)
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	if tr.TLSClientConfig == nil {
+		tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	} else {
+		tr.TLSClientConfig = tr.TLSClientConfig.Clone()
+	}
+	tr.TLSClientConfig.RootCAs = pool
+	if c.HTTP == nil {
+		c.HTTP = &http.Client{Timeout: 60 * time.Second}
+	}
+	c.HTTP.Transport = tr
+	return nil
+}
+
+// GetProjectVariable returns one project CI/CD variable value (never lists all).
+func (c *Client) GetProjectVariable(ctx context.Context, project, key string) (string, error) {
+	encProj := url.PathEscape(project)
+	body, _, err := c.do(ctx, http.MethodGet, "/projects/"+encProj+"/variables/"+url.PathEscape(key), nil)
+	if err != nil {
+		return "", err
+	}
+	var v struct {
+		Value string `json:"value"`
+		Key   string `json:"key"`
+	}
+	if err := json.Unmarshal(body, &v); err != nil {
+		return "", err
+	}
+	return v.Value, nil
+}
+
+// GetGroupVariable returns one group CI/CD variable value.
+func (c *Client) GetGroupVariable(ctx context.Context, group, key string) (string, error) {
+	enc := url.PathEscape(group)
+	body, _, err := c.do(ctx, http.MethodGet, "/groups/"+enc+"/variables/"+url.PathEscape(key), nil)
+	if err != nil {
+		return "", err
+	}
+	var v struct {
+		Value string `json:"value"`
+		Key   string `json:"key"`
+	}
+	if err := json.Unmarshal(body, &v); err != nil {
+		return "", err
+	}
+	return v.Value, nil
 }

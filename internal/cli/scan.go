@@ -15,16 +15,22 @@ import (
 
 func newScanCmd() *cobra.Command {
 	var (
-		group       string
-		projects    []string
-		outPath     string
-		baseURL     string
-		token       string
-		localDir    string
-		archived    bool
-		concurrency int
-		fetchRemote bool
-		timeout     time.Duration
+		group             string
+		projects          []string
+		outPath           string
+		baseURL           string
+		token             string
+		localDir          string
+		archived          bool
+		concurrency       int
+		fetchRemote       bool
+		timeout           time.Duration
+		varFlags          []string
+		varsFile          string
+		expandProjectVars bool
+		templateProjects  []string
+		discoverTemplates bool
+		caCert            string
 	)
 
 	cmd := &cobra.Command{
@@ -34,6 +40,7 @@ func newScanCmd() *cobra.Command {
   ciroots scan --project acme/api --project acme/web -o snapshot.json
   ciroots scan --local ./checkouts -o snapshot.json
   ciroots scan --group acme --timeout 10m -o snap.json
+  ciroots scan --group acme --var TPL_REF=v1.2.0 --expand-project-vars -o snap.json
   CIROOTS_TOKEN=glpat-… CIROOTS_URL=https://gitlab.example.com ciroots scan --group acme -o snap.json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if outPath == "" {
@@ -54,6 +61,25 @@ func newScanCmd() *cobra.Command {
 			if baseURL == "" {
 				baseURL = "https://gitlab.com"
 			}
+			if caCert == "" {
+				caCert = os.Getenv("CIROOTS_CA_CERT")
+			}
+
+			known, err := scan.ParseVarFlags(varFlags)
+			if err != nil {
+				return err
+			}
+			if varsFile != "" {
+				fromFile, err := scan.LoadVarsFile(varsFile)
+				if err != nil {
+					return err
+				}
+				for k, v := range fromFile {
+					if _, exists := known[k]; !exists {
+						known[k] = v
+					}
+				}
+			}
 
 			ctx := cmd.Context()
 			if ctx == nil {
@@ -65,16 +91,21 @@ func newScanCmd() *cobra.Command {
 				_, _ = fmt.Fprintln(os.Stderr, msg)
 			}
 			snap, err := scan.Run(ctx, scan.Options{
-				BaseURL:         baseURL,
-				Token:           token,
-				Group:           group,
-				Projects:        projects,
-				IncludeArchived: archived,
-				Concurrency:     concurrency,
-				LocalDir:        localDir,
-				FetchRemotes:    fetchRemote,
-				Progress:        progress,
-				Timeout:         timeout,
+				BaseURL:           baseURL,
+				Token:             token,
+				Group:             group,
+				Projects:          projects,
+				IncludeArchived:   archived,
+				Concurrency:       concurrency,
+				LocalDir:          localDir,
+				KnownVars:         known,
+				ExpandProjectVars: expandProjectVars,
+				TemplateProjects:  templateProjects,
+				DiscoverTemplates: discoverTemplates || len(templateProjects) > 0,
+				CACertFile:        caCert,
+				FetchRemotes:      fetchRemote,
+				Progress:          progress,
+				Timeout:           timeout,
 			})
 			if err != nil {
 				return err
@@ -117,6 +148,12 @@ func newScanCmd() *cobra.Command {
 	cmd.Flags().IntVar(&concurrency, "concurrency", 8, "bounded concurrent API fetches")
 	cmd.Flags().BoolVar(&fetchRemote, "fetch-remote", false, "fetch remote: includes (off by default)")
 	cmd.Flags().DurationVar(&timeout, "timeout", 0, "overall scan timeout (e.g. 10m); writes a partial snapshot if projects were already listed, else exits 1")
+	cmd.Flags().StringArrayVar(&varFlags, "var", nil, "known CI variable KEY=VALUE for include-path expansion (repeatable; never stored in snapshot)")
+	cmd.Flags().StringVar(&varsFile, "vars-file", "", "file of KEY=VALUE lines for include-path expansion")
+	cmd.Flags().BoolVar(&expandProjectVars, "expand-project-vars", false, "opt-in: fetch only referenced project/group CI variables (never lists or stores others)")
+	cmd.Flags().StringSliceVar(&templateProjects, "template-project", nil, "project path to walk for unused YAML templates (repeatable)")
+	cmd.Flags().BoolVar(&discoverTemplates, "discover-templates", true, "walk auto-detected template repos for unreferenced YAML (disable with --discover-templates=false)")
+	cmd.Flags().StringVar(&caCert, "ca-cert", "", "PEM CA bundle for TLS (env: CIROOTS_CA_CERT)")
 
 	_ = strings.TrimSpace
 	return cmd

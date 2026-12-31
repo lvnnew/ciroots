@@ -5,8 +5,10 @@ from __future__ import annotations
 import base64
 import json
 import os
+import signal
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -123,10 +125,99 @@ def main() -> int:
     note("scan sees templates project", templates in projects, templates)
     note("scan skips archived by default", "acme/apps/legacy-svc" not in projects)
     note(
-        "scan includes ~10 consumers",
-        sum(1 for p in projects if p.startswith("acme/apps/svc-")) >= 9,
+        "scan includes consumers",
+        sum(1 for p in projects if p.startswith("acme/apps/svc-")) >= 13,
         str(sorted(p for p in projects if "svc-" in p)),
     )
+
+    orphan = [f for f in files if f.get("path") == "templates/unused-legacy.yml"]
+    note("discover-templates registers unused-legacy.yml", len(orphan) >= 1, str(orphan[:1])[:120])
+
+    broken_edges = [
+        e
+        for e in edges
+        if e.get("from_project") == "acme/apps/svc-broken"
+        and e.get("broken")
+        and "does-not-exist" in str(e.get("to_path") or "")
+    ]
+    note("broken include marks consumer edge", len(broken_edges) >= 1, json.dumps(broken_edges[:1])[:180])
+
+    input_edges = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/input-wrapper.yml")
+        and e.get("to_path") == "templates/nested-child.yml"
+        and not e.get("unresolved")
+    ]
+    note("$[[ inputs ]] include path resolved", len(input_edges) >= 1, json.dumps(input_edges[:1])[:180])
+
+    # Multi-doc spec: --- body must expand $[[ inputs.which ]] (GitLab lint form).
+    spec_edges = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/inputs-entry.yml")
+        and e.get("to_path") == "templates/go-test.yml"
+        and not e.get("unresolved")
+        and not e.get("broken")
+    ]
+    note("multi-doc spec $[[ inputs ]] → go-test", len(spec_edges) >= 1, json.dumps(spec_edges[:1])[:180])
+
+    dual_other = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/param-include.yml")
+        and e.get("to_path") == "templates/other.yml"
+        and not e.get("broken")
+    ]
+    dual_go = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/param-include.yml")
+        and e.get("to_path") == "templates/go-test.yml"
+        and not e.get("broken")
+    ]
+    note(
+        "inputs cache: defaults + override both resolve",
+        len(dual_other) >= 1 and len(dual_go) >= 1,
+        f"other={len(dual_other)} go={len(dual_go)}",
+    )
+
+    # Full-group scan without --expand-project-vars cannot see LEAF_NAME; checked below.
+
+    invalid_files = [
+        f
+        for f in files
+        if f.get("path") == "templates/too-many-docs.yml" and f.get("invalid_config")
+    ]
+    invalid_outbound = [
+        e
+        for e in edges
+        if str(e.get("from") or "").endswith("templates/too-many-docs.yml")
+    ]
+    note(
+        "3+ YAML docs → invalid_config, no outbound edges",
+        len(invalid_files) >= 1 and len(invalid_outbound) == 0,
+        f"files={len(invalid_files)} outbound={len(invalid_outbound)}",
+    )
+
+    # Cross-check GitLab lint includes for svc-spec.
+    code, file_body = api(
+        api_token,
+        "GET",
+        f"/projects/{enc('acme/apps/svc-spec')}/repository/files/{enc('.gitlab-ci.yml')}?ref=main",
+    )
+    if code == 200 and isinstance(file_body, dict):
+        content = base64.b64decode(file_body["content"]).decode()
+        valid, merged, errors = lint_merged(api_token, "acme/apps/svc-spec", content, "main")
+        note("lint svc-spec valid", valid, str(errors)[:120])
+        note(
+            "lint merged contains go-test effect",
+            valid and "go test" in merged.lower(),
+            "merged_len=%d" % len(merged),
+        )
+    else:
+        note("lint svc-spec valid", False, f"fetch CI HTTP {code}")
+        note("lint merged contains go-test effect", False, "skipped")
 
     noci_files = [f for f in files if f.get("project") == "acme/apps/no-ci"]
     note(
@@ -222,16 +313,30 @@ def main() -> int:
     )
 
     r = run([bin, "impact", "--example-job"])
+    # Non-release builds (make/go/snapshot) resolve releases/latest; never pin SNAPSHOT/git-describe.
+    latest_ok = "releases/latest" in r.stdout and "SNAPSHOT" not in r.stdout
+    pinned_hard = 'CIROOTS_VERSION: "' in r.stdout and "releases/latest" not in r.stdout
     note(
         "impact --example-job",
         r.returncode == 0
         and "go install" not in r.stdout
         and "uname -m" in r.stdout
         and "sha256sum" in r.stdout
+        and 'grep -E "  ${ARCHIVE}$"' in r.stdout
         and "stage: test" in r.stdout
         and "stage: .pre" not in r.stdout
-        and "stage: .post" not in r.stdout,
-        "arch+checksum+stage test",
+        and "stage: .post" not in r.stdout
+        and 'CIROOTS_VERSION: "v' not in r.stdout
+        and (latest_ok or pinned_hard),
+        "latest-or-release-pin+exact-checksum",
+    )
+    r = run([bin, "impact", "--example-job", "--pin-version", "v0.1.0"])
+    note(
+        "impact --example-job --pin-version strips v",
+        r.returncode == 0
+        and 'CIROOTS_VERSION: "0.1.0"' in r.stdout
+        and "releases/latest" not in r.stdout,
+        r.stdout[r.stdout.find("CIROOTS_VERSION") : r.stdout.find("CIROOTS_VERSION") + 40] if "CIROOTS_VERSION" in r.stdout else r.stderr[:80],
     )
 
     r = run([bin, "audit", "-s", str(snap), "--format", "json"])
@@ -250,6 +355,168 @@ def main() -> int:
             if "@" in proj and ref and ref in proj:
                 dup = True
         note("component findings no version dup", not dup)
+        unused = [f for f in findings if f.get("rule") == "unused-template-file"]
+        note("unused-template-file fires", len(unused) >= 1, json.dumps(unused[:1])[:160])
+        invalid_findings = [f for f in findings if f.get("rule") == "invalid-config"]
+        note(
+            "invalid-config audit finding",
+            any(str(f.get("file") or "").endswith("too-many-docs.yml") for f in invalid_findings),
+            json.dumps(invalid_findings[:1])[:160],
+        )
+        broken_consumer = [
+            f
+            for f in findings
+            if f.get("rule") == "broken-include" and f.get("project") == "acme/apps/svc-broken"
+        ]
+        note("broken-include attributed to consumer", len(broken_consumer) >= 1, json.dumps(broken_consumer[:1])[:160])
+
+    # Project CI variables require --expand-project-vars
+    snap_vars = ROOT / "snapshot-expand-vars.json"
+    r = run(
+        [
+            bin,
+            "scan",
+            "--project",
+            "acme/apps/svc-vars",
+            "--project",
+            "acme/apps/svc-expand",
+            "--project",
+            templates,
+            "--url",
+            url,
+            "--token",
+            read_token,
+            "--expand-project-vars",
+            "-o",
+            str(snap_vars),
+        ],
+    )
+    note("scan --expand-project-vars", r.returncode == 0)
+    if r.returncode == 0:
+        vdata = json.loads(snap_vars.read_text())
+        vedges = [
+            e
+            for e in vdata.get("edges", [])
+            if e.get("from_project") == "acme/apps/svc-vars"
+            and e.get("to_path") == "templates/go-test.yml"
+            and not e.get("unresolved")
+        ]
+        note("project CI vars expand include", len(vedges) >= 1, json.dumps(vedges[:1])[:180])
+        expand_edges = [
+            e
+            for e in vdata.get("edges", [])
+            if str(e.get("from") or "").endswith("templates/expand-entry.yml")
+            and e.get("to_path") == "templates/go-test.yml"
+            and not e.get("unresolved")
+            and not e.get("broken")
+        ]
+        literal_left = [
+            e
+            for e in vdata.get("edges", [])
+            if str(e.get("from") or "").endswith("templates/expand-entry.yml")
+            and "$LEAF_NAME" in str(e.get("to_path") or "")
+        ]
+        note(
+            "expand_vars uses consumer project CI vars",
+            len(expand_edges) >= 1 and len(literal_left) == 0,
+            json.dumps(expand_edges[:1])[:180],
+        )
+        # Cross-check GitLab lint for the same consumer.
+        code, file_body = api(
+            api_token,
+            "GET",
+            f"/projects/{enc('acme/apps/svc-expand')}/repository/files/{enc('.gitlab-ci.yml')}?ref=main",
+        )
+        if code == 200 and isinstance(file_body, dict):
+            content = base64.b64decode(file_body["content"]).decode()
+            valid, merged, errors = lint_merged(api_token, "acme/apps/svc-expand", content, "main")
+            note("lint svc-expand expand_vars valid", valid, str(errors)[:120])
+            note(
+                "lint svc-expand merges go-test via LEAF_NAME",
+                valid and "go test" in merged.lower(),
+                "merged_len=%d" % len(merged),
+            )
+        else:
+            note("lint svc-expand expand_vars valid", False, f"fetch CI HTTP {code}")
+            note("lint svc-expand merges go-test via LEAF_NAME", False, "skipped")
+    else:
+        note("project CI vars expand include", False, "scan failed")
+        note("expand_vars uses consumer project CI vars", False, "scan failed")
+        note("lint svc-expand expand_vars valid", False, "scan failed")
+        note("lint svc-expand merges go-test via LEAF_NAME", False, "scan failed")
+
+    # SIGINT → partial snapshot (exit 3). Use concurrency 1 so the window is wide enough.
+    partial = ROOT / "snapshot-partial.json"
+    if partial.exists():
+        partial.unlink()
+    proc = subprocess.Popen(
+        [
+            bin,
+            "scan",
+            "--group",
+            group,
+            "--url",
+            url,
+            "--token",
+            read_token,
+            "-o",
+            str(partial),
+            "-v",
+            "--concurrency",
+            "1",
+            "--discover-templates=false",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+    )
+    # Interrupt as soon as project fetching starts (after listing).
+    err_buf: list[str] = []
+    sent = False
+    deadline = time.time() + 45
+
+    def _reader() -> None:
+        assert proc.stderr is not None
+        for line in proc.stderr:
+            err_buf.append(line)
+            if (not sent) and ("scanning " in line or "] " in line and "/" in line):
+                break
+
+    t = __import__("threading").Thread(target=_reader, daemon=True)
+    t.start()
+    while time.time() < deadline and proc.poll() is None and not sent:
+        joined = "".join(err_buf)
+        if "scanning " in joined or ("[" in joined and "/" in joined and "]" in joined):
+            time.sleep(0.05)
+            proc.send_signal(signal.SIGINT)
+            sent = True
+            break
+        time.sleep(0.05)
+    if not sent and proc.poll() is None:
+        proc.send_signal(signal.SIGINT)
+        sent = True
+    try:
+        out, err2 = proc.communicate(timeout=90)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, err2 = proc.communicate()
+    err = "".join(err_buf) + (err2 or "")
+    note(
+        "SIGINT writes partial snapshot",
+        proc.returncode == 3 and partial.exists(),
+        f"exit={proc.returncode} sent={sent} exists={partial.exists()} err={err[-220:]}",
+    )
+    if partial.exists():
+        pdata = json.loads(partial.read_text())
+        note(
+            "partial meta.interrupted",
+            pdata.get("meta", {}).get("partial") is True
+            and "interrupt" in str(pdata.get("meta", {}).get("partial_reason") or "").lower(),
+            json.dumps(pdata.get("meta", {}))[:160],
+        )
+    else:
+        note("partial meta.interrupted", False, "no partial file")
 
     html = ROOT / "report.html"
     r = run([bin, "report", "-s", str(snap), "-o", str(html)])

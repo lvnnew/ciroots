@@ -1,0 +1,8 @@
+# $[[ inputs.which | expand_vars ]] uses the *consumer* project's CI variables (GitLab).
+spec:
+  inputs:
+    which:
+      default: $LEAF_NAME
+---
+include:
+  - local: templates/$[[ inputs.which | expand_vars ]].yml

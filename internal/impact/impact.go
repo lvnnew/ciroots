@@ -9,6 +9,7 @@ import (
 	"github.com/lvnnew/ciroots/internal/gitlab"
 	"github.com/lvnnew/ciroots/internal/query"
 	"github.com/lvnnew/ciroots/internal/snapshot"
+	"github.com/lvnnew/ciroots/internal/version"
 )
 
 type Options struct {
@@ -20,16 +21,17 @@ type Options struct {
 }
 
 type Result struct {
-	Project       string     `json:"project"`
-	Base          string     `json:"base,omitempty"`
-	Head          string     `json:"head,omitempty"`
-	ChangedFiles  []string   `json:"changed_files"`
-	Affected      []Affected `json:"affected"`
-	Moving        int        `json:"moving_count"`
-	Pinned        int        `json:"pinned_count"`
-	Local         int        `json:"local_count"` // neither pinned nor moving (local / n/a)
-	Partial       bool       `json:"partial,omitempty"`
-	PartialReason string     `json:"partial_reason,omitempty"`
+	Project            string     `json:"project"`
+	Base               string     `json:"base,omitempty"`
+	Head               string     `json:"head,omitempty"`
+	ChangedFiles       []string   `json:"changed_files"`
+	Affected           []Affected `json:"affected"`
+	Moving             int        `json:"moving_count"`
+	Pinned             int        `json:"pinned_count"`
+	Local              int        `json:"local_count"` // neither pinned nor moving (local / n/a)
+	Partial            bool       `json:"partial,omitempty"`
+	PartialReason      string     `json:"partial_reason,omitempty"`
+	UnresolvedIncludes int        `json:"unresolved_includes,omitempty"`
 }
 
 type Affected struct {
@@ -61,12 +63,13 @@ func Analyze(ctx context.Context, snap *snapshot.Snapshot, opts Options) (*Resul
 	}
 
 	res := &Result{
-		Project:       opts.Project,
-		Base:          opts.Base,
-		Head:          opts.Head,
-		ChangedFiles:  changed,
-		Partial:       snap.Meta.Partial,
-		PartialReason: snap.Meta.PartialReason,
+		Project:            opts.Project,
+		Base:               opts.Base,
+		Head:               opts.Head,
+		ChangedFiles:       changed,
+		Partial:            snap.Meta.Partial,
+		PartialReason:      snap.Meta.PartialReason,
+		UnresolvedIncludes: query.CountUnresolvedIncludes(snap),
 	}
 
 	seen := map[string]struct{}{}
@@ -129,6 +132,9 @@ func Markdown(r *Result) string {
 	if r.Partial {
 		fmt.Fprintf(&b, "> Partial snapshot (%s) — impact may be incomplete.\n\n", r.PartialReason)
 	}
+	if r.UnresolvedIncludes > 0 {
+		fmt.Fprintf(&b, "> **%d** unresolved include(s) in the snapshot may hide consumers. Pass `--var` / `--vars-file` or `--expand-project-vars` on scan.\n\n", r.UnresolvedIncludes)
+	}
 	fmt.Fprintf(&b, "Changed files: **%d** · Affected: **%d** · Moving: **%d** · Pinned: **%d** · Local: **%d**\n\n",
 		len(r.ChangedFiles), len(r.Affected), r.Moving, r.Pinned, r.Local)
 
@@ -180,11 +186,51 @@ func NoteBody(r *Result) string {
 	return NoteMarker + "\n" + Markdown(r)
 }
 
-// exampleVersion is the release pinned by ExampleJob; bump it with each release.
-const exampleVersion = "0.1.0"
+// ExamplePinVersion returns a published release pin from the running binary, or "".
+func ExamplePinVersion() string {
+	return version.Pin()
+}
 
 // ExampleJob is a sample .gitlab-ci.yml that posts impact on template MRs.
+// Release builds (goreleaser ldflags) pin their own version. Snapshots / git-describe /
+// -dev builds resolve GitHub releases/latest at job runtime (or use --pin-version).
 func ExampleJob() string {
+	if pin := ExamplePinVersion(); pin != "" {
+		return ExampleJobWithPin(pin)
+	}
+	return exampleJobYAML("", true)
+}
+
+// ExampleJobWithPin pins CIROOTS_VERSION explicitly (semver without leading "v").
+func ExampleJobWithPin(pin string) string {
+	pin = version.ReleasePin(pin)
+	if pin == "" {
+		return exampleJobYAML("", true)
+	}
+	return exampleJobYAML(pin, false)
+}
+
+func exampleJobYAML(pin string, resolveLatest bool) string {
+	versionNote := "CIROOTS_VERSION is pinned from this release binary (" + pin + ")."
+	versionBlock := `    CIROOTS_VERSION: "` + pin + `"
+    CIROOTS_URL: $CI_SERVER_URL
+    CIROOTS_DOWNLOAD_BASE: "https://github.com/lvnnew/ciroots/releases/download/v${CIROOTS_VERSION}"`
+	resolveBlock := ""
+	if resolveLatest {
+		versionNote = "This binary is not a published release (snapshot/git-describe/dev). " +
+			"The job resolves GitHub releases/latest at runtime; override with --pin-version."
+		versionBlock = `    CIROOTS_URL: $CI_SERVER_URL
+    CIROOTS_RELEASES_LATEST: "https://github.com/lvnnew/ciroots/releases/latest"`
+		resolveBlock = `
+      # Resolve latest published release (tag without leading v).
+      TAG_URL=$(curl -fsSL -o /dev/null -w '%{url_effective}' "$CIROOTS_RELEASES_LATEST")
+      TAG=${TAG_URL##*/}
+      CIROOTS_VERSION=${TAG#v}
+      test -n "$CIROOTS_VERSION" || { echo "ciroots: failed to resolve latest release from $CIROOTS_RELEASES_LATEST" >&2; exit 1; }
+      CIROOTS_DOWNLOAD_BASE="https://github.com/lvnnew/ciroots/releases/download/v${CIROOTS_VERSION}"
+      echo "ciroots: using latest release v${CIROOTS_VERSION}"
+`
+	}
 	return `# .gitlab-ci.yml of the templates project
 #
 # CI/CD variables (masked; CIROOTS_TOKEN must not be "Protected", otherwise
@@ -196,15 +242,14 @@ func ExampleJob() string {
 # Jobs use stage: test. GitLab skips pipelines whose only jobs are in .pre/.post,
 # so a snapshot-only schedule or an impact-only MR would never be created.
 # If this project defines a custom stages list, change stage: test to one of those stages.
+# ` + versionNote + `
 
 .ciroots:
   image:
     name: alpine:3.21
   stage: test
   variables:
-    CIROOTS_VERSION: "` + exampleVersion + `"
-    CIROOTS_URL: $CI_SERVER_URL
-    CIROOTS_DOWNLOAD_BASE: "https://github.com/lvnnew/ciroots/releases/download/v${CIROOTS_VERSION}"
+` + versionBlock + `
   before_script:
     - apk add --no-cache curl ca-certificates
     - |
@@ -214,13 +259,14 @@ func ExampleJob() string {
         aarch64|arm64) ARCH=arm64 ;;
         *) echo "ciroots: unsupported arch $(uname -m) (need amd64 or arm64)" >&2; exit 1 ;;
       esac
-      ARCHIVE="ciroots_${CIROOTS_VERSION}_linux_${ARCH}.tar.gz"
+` + resolveBlock + `      ARCHIVE="ciroots_${CIROOTS_VERSION}_linux_${ARCH}.tar.gz"
       SUMS="ciroots_${CIROOTS_VERSION}_checksums.txt"
       curl -fsSL "${CIROOTS_DOWNLOAD_BASE}/${ARCHIVE}" -o "/tmp/${ARCHIVE}" \
         || { echo "ciroots: download failed ${CIROOTS_DOWNLOAD_BASE}/${ARCHIVE}" >&2; exit 1; }
       curl -fsSL "${CIROOTS_DOWNLOAD_BASE}/${SUMS}" -o "/tmp/${SUMS}" \
         || { echo "ciroots: checksums download failed ${CIROOTS_DOWNLOAD_BASE}/${SUMS}" >&2; exit 1; }
-      (cd /tmp && grep -F " ${ARCHIVE}" "${SUMS}" | sha256sum -c -) \
+      # Match the exact archive name as a full line (checksums also list *.tar.gz.sbom.json).
+      (cd /tmp && grep -E "  ${ARCHIVE}$" "${SUMS}" | sha256sum -c -) \
         || { echo "ciroots: checksum mismatch for ${ARCHIVE}" >&2; exit 1; }
       mkdir -p /usr/local/bin
       tar xz -C /usr/local/bin -f "/tmp/${ARCHIVE}" ciroots

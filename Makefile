@@ -1,4 +1,7 @@
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.1.0-dev)
+# Match goreleaser: semver without a leading "v" (git describe often yields v0.1.0-N-g…).
+# Prefer version tags; fall back to always-describe then 0.1.0-dev.
+VERSION_RAW ?= $(shell git describe --tags --match 'v[0-9]*' --dirty 2>/dev/null || git describe --tags --always --dirty 2>/dev/null || echo 0.1.0-dev)
+VERSION ?= $(shell printf '%s' '$(VERSION_RAW)' | sed 's/^v//')
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
